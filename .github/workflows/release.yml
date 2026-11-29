@@ -1,0 +1,122 @@
+name: Release
+
+# Pushing a version tag (v1.0.0) builds macOS (universal: Apple silicon and Intel) and Windows (x64),
+# then publishes a GitHub release with fixed asset names, so the download links on the release page
+# (https://github.com/hellquist413/SKIFT/releases/latest/download/<name>) always point at the newest one.
+# The release is made as a draft first and published only once every file is attached, so SKIFT's
+# update check never offers a release without downloads.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  JUCE_TAG: "9.0.6"
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: SKIFT
+
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_TAG }}
+          path: JUCE
+
+      - name: Configure
+        run: >
+          cmake -S SKIFT -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DJUCE_ROOT="$GITHUB_WORKSPACE/JUCE"
+          "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build VST3, AU and standalone
+        run: cmake --build build --target SKIFT_VST3 SKIFT_AU SKIFT_Standalone
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          out="build/SKIFT_artefacts/Release"
+          mkdir dist
+          for bundle in "$out/VST3/SKIFT.vst3" "$out/AU/SKIFT.component" "$out/Standalone/SKIFT.app"; do
+            lipo -archs "$bundle/Contents/MacOS/SKIFT" | grep -q "x86_64 arm64"
+            codesign --force --deep --sign - "$bundle"   # ad hoc: not notarized, see README
+          done
+          ditto -c -k --keepParent "$out/VST3/SKIFT.vst3" dist/SKIFT-macOS-VST3.zip
+          ditto -c -k --keepParent "$out/AU/SKIFT.component" dist/SKIFT-macOS-AU.zip
+          ditto -c -k --keepParent "$out/Standalone/SKIFT.app" dist/SKIFT-macOS-Standalone.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: SKIFT
+
+      # CMakeLists.txt looks for JUCE in ../JUCE on Windows
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_TAG }}
+          path: JUCE
+
+      - name: Configure
+        run: cmake -S SKIFT -B build -A x64
+
+      - name: Build VST3 and standalone
+        run: cmake --build build --config Release --target SKIFT_VST3 SKIFT_Standalone --parallel
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "build/SKIFT_artefacts/Release"
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path "$out/VST3/SKIFT.vst3" -DestinationPath dist/SKIFT-Windows-VST3.zip
+          Compress-Archive -Path "$out/Standalone/SKIFT.exe" -DestinationPath dist/SKIFT-Windows-Standalone.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          grep -q "project(SKIFT VERSION ${version})" CMakeLists.txt \
+            || { echo "Tag $TAG does not match the version in CMakeLists.txt" >&2; exit 1; }
+          notes="docs/releases/${TAG}.md"
+          [ -f "$notes" ] || { echo "Missing release notes: $notes" >&2; exit 1; }
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          gh release create "$TAG" --verify-tag --draft --title "SKIFT ${version}" --notes-file "$notes" dist/*
+          gh release edit "$TAG" --draft=false --latest

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKIFT — free polyphonic synthesizer for macOS and Windows</title>
+<meta name="description" content="SKIFT is a free polyphonic synthesizer by Hellquist Music: three oscillators, two filters, an effects sequencer, a note sequencer and 185 presets. VST3 and standalone for macOS and Windows.">
+<meta property="og:title" content="SKIFT — free polyphonic synthesizer">
+<meta property="og:description" content="VST3 and standalone for macOS and Windows. Free and open source.">
+<meta property="og:image" content="https://skift.hellquist.org/img/skift-scopes.jpg">
+<meta property="og:url" content="https://skift.hellquist.org/">
+<meta name="theme-color" content="#0a0b10">
+<link rel="icon" href="img/favicon.png" type="image/png">
+<style>
+  :root {
+    --chassis: #0a0b10;
+    --panel: #15171f;
+    --panel-raised: #1b1e27;
+    --edge: #262a36;
+    --text: #dfe4f0;
+    --muted: #a7aec3;
+    --accent: #2a94ff;
+    --accent-soft: #1d3e66;
+    --coral: #ff6a5c;
+    --gap: 6px;
+    --radius: 10px;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--chassis); color-scheme: dark; }
+  body {
+    margin: 0;
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: var(--chassis);
+  }
+  ::selection { background: var(--accent); color: #fff; }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+  /* Header strip, like the synth's own header */
+  .top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 0;
+  }
+  .wordmark { font-weight: 800; letter-spacing: 0.32em; font-size: 22px; color: #fff; text-decoration: none; }
+  .wordmark span { color: var(--accent); }
+  .top nav { display: flex; gap: 18px; font-size: 14px; }
+  .top nav a { color: var(--muted); text-decoration: none; }
+  .top nav a:hover { color: var(--text); }
+
+  /* The page is built like the synth: module cards on one grid, chassis showing in the gaps */
+  .rack { display: grid; gap: var(--gap); }
+  .rack > * { min-width: 0; }   /* grid items may shrink below their longest word or code line */
+  .card {
+    background: linear-gradient(180deg, var(--panel-raised), var(--panel));
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+  .strip {
+    display: inline-block;
+    font: 700 11px/1 var(--mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+  .strip::before { content: ""; display: inline-block; width: 3px; height: 11px; margin-right: 8px; vertical-align: -1px; background: var(--accent); border-radius: 1px; }
+
+  .hero { grid-template-columns: 1.05fr 1fr; align-items: stretch; }
+  .hero h1 { font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; margin: 0 0 14px; letter-spacing: -0.01em; }
+  .hero p.lead { color: var(--muted); max-width: 54ch; margin: 0 0 22px; font-size: 17px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .facts li { font: 600 12px/1 var(--mono); color: var(--text); border: 1px solid var(--edge); border-radius: 999px; padding: 8px 11px; background: var(--chassis); }
+
+  /* Downloads */
+  .platform { display: grid; gap: 10px; }
+  .platform + .platform { margin-top: 18px; }
+  .platform h2 { font-size: 15px; margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .platform h2 small { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dl {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 12px 14px; border-radius: 8px; text-decoration: none;
+    background: #202430; border: 1px solid #2f3442; color: var(--text);
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+  .dl strong { font-size: 15px; }
+  .dl span { font: 12px/1.3 var(--mono); color: var(--muted); }
+  .dl:hover { border-color: var(--accent); }
+  .platform.mine .dl.primary { background: #1668c7; border-color: #2a94ff; color: #fff; }   /* 5.5:1 for white text */
+  .platform.mine .dl.primary span { color: #e8f2ff; }
+  .platform h2 small { margin-left: auto; text-align: right; }
+  .platform.mine h2 span.yours { display: inline; }
+  h2 span.yours { display: none; font: 600 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .more { margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .more a { color: var(--muted); }
+
+  /* Screenshot with a scopes toggle */
+  .shot { padding: 14px; }
+  .shot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .shot-head .strip { margin: 0; }
+  .toggle { display: inline-flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
+  .toggle button {
+    font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); background: var(--chassis); border: 0; padding: 9px 12px; cursor: pointer;
+  }
+  .toggle button[aria-pressed="true"] { background: var(--accent-soft); color: #fff; }
+  .shot figure { margin: 0; }
+  .shot img { display: block; width: 100%; height: auto; border-radius: 6px; background: #000; }
+  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .js .shot figure[hidden] { display: none; }
+  .no-js-both figure + figure { margin-top: 14px; }
+
+  /* Modules */
+  .modules { grid-template-columns: repeat(4, 1fr); }
+  .modules h3 { margin: 0 0 6px; font-size: 16px; }
+  .modules p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  .install { grid-template-columns: 1fr 1fr; }
+  .install p, .install li { color: var(--muted); font-size: 15px; max-width: 70ch; }
+  .install h3 { margin: 0 0 8px; font-size: 16px; }
+  .install ol { padding-left: 20px; margin: 0; }
+  code, pre { font-family: var(--mono); font-size: 13px; }
+  pre { background: var(--chassis); border: 1px solid var(--edge); border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre; color: var(--text); }
+  :not(pre) > code { overflow-wrap: anywhere; background: var(--chassis); border: 1px solid var(--edge); border-radius: 4px; padding: 1px 5px; color: var(--text); }
+
+  footer { padding: 26px 0 40px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 960px) {
+    .hero, .install { grid-template-columns: 1fr; }
+    .modules { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 560px) {
+    .modules, .buttons { grid-template-columns: 1fr; }
+    .top nav { gap: 12px; }
+    .top nav .optional { display: none; }
+    .card { padding: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="wordmark" href="./" aria-label="SKIFT home">SKIF<span>T</span></a>
+    <nav aria-label="Main">
+      <a href="#download">Download</a>
+      <a class="optional" href="https://github.com/hellquist413/SKIFT/blob/main/docs/MANUAL.md">Manual</a>
+      <a href="https://github.com/hellquist413/SKIFT">GitHub</a>
+      <a class="optional" href="https://hellquist.org">Hellquist</a>
+    </nav>
+  </header>
+
+  <main class="rack">
+    <section class="rack hero" aria-labelledby="title">
+      <div class="card">
+        <p class="strip">Synthesizer · v1.0.0</p>
+        <h1 id="title">A free polyphonic synth with a sequencer built into its effects.</h1>
+        <p class="lead">Three oscillators, two filters, a modulation matrix, an eight-slot effects rack, a step sequencer that plays the effects, a note sequencer with a piano roll and 185 presets to start from. VST3 and standalone, for macOS and Windows.</p>
+        <ul class="facts" aria-label="At a glance">
+          <li>Free &amp; open source</li>
+          <li>VST3 · AU · Standalone</li>
+          <li>Apple silicon + Intel</li>
+          <li>Windows 64-bit</li>
+        </ul>
+      </div>
+
+      <div class="card" id="download">
+        <p class="strip">Download</p>
+        <div class="platform" data-os="mac">
+          <h2>macOS <span class="yours">Your system</span><small>11 or newer · Apple silicon and Intel</small></h2>
+          <div class="buttons">
+            <a class="dl primary" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-VST3.zip"><strong>VST3 plugin</strong><span>SKIFT-macOS-VST3.zip</span></a>
+            <a class="dl" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-Standalone.zip"><strong>Standalone app</strong><span>SKIFT-macOS-Standalone.zip</span></a>
+          </div>
+        </div>
+        <div class="platform" data-os="win">
+          <h2>Windows <span class="yours">Your system</span><small>10 or newer · 64-bit</small></h2>
+          <div class="buttons">
+            <a class="dl primary" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-Windows-VST3.zip"><strong>VST3 plugin</strong><span>SKIFT-Windows-VST3.zip</span></a>
+            <a class="dl" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-Windows-Standalone.zip"><strong>Standalone app</strong><span>SKIFT-Windows-Standalone.zip</span></a>
+          </div>
+        </div>
+        <p class="more">
+          Also: <a href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-AU.zip">Audio Unit for macOS</a> ·
+          <a href="https://github.com/hellquist413/SKIFT/releases/latest">release notes &amp; checksums</a> ·
+          <a href="https://github.com/hellquist413/SKIFT/releases">all versions</a> ·
+          <a href="#install">how to install</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="card shot" aria-labelledby="shot-title">
+      <div class="shot-head">
+        <p class="strip" id="shot-title">The synth page, playing</p>
+        <div class="toggle" role="group" aria-label="Screenshot" hidden>
+          <button type="button" data-show="scopes" aria-pressed="true">With scopes</button>
+          <button type="button" data-show="plain" aria-pressed="false">Without</button>
+        </div>
+      </div>
+      <figure data-shot="scopes">
+        <img src="img/skift-scopes.jpg" width="2680" height="1700" alt="SKIFT playing a preset, with the scope, spectrum, 3D waterfall and vectorscope open along the bottom">
+        <figcaption>With the DOCK open: scope, spectrum, 3D waterfall and vectorscope of the output, live.</figcaption>
+      </figure>
+      <figure data-shot="plain">
+        <img src="img/skift.jpg" width="2680" height="1700" alt="SKIFT playing a preset: oscillators, filters, envelopes, the FX-SEQ sequencer and the macros on one page" loading="lazy">
+        <figcaption>Without the dock: oscillators, filters and envelopes on top, the sequencers below, macros and voice settings on the right.</figcaption>
+      </figure>
+    </section>
+
+    <section class="rack modules" aria-label="What is in it">
+      <div class="card"><p class="strip">Oscillators</p><h3>Three, each its own kind</h3><p>Analog shapes, 20 wavetable banks with warp, FM, noise, a sub oscillator, or a sample: 12 built in or your own file.</p></div>
+      <div class="card"><p class="strip">Filters</p><h3>Two, in series or parallel</h3><p>A wide range of filter models with drive, envelope and key tracking, routed either way.</p></div>
+      <div class="card"><p class="strip">FX-SEQ</p><h3>A sequencer that plays the effects</h3><p>Step lanes for gate, chop, filter, reverb, echo, pitch and more, synced to the host.</p></div>
+      <div class="card"><p class="strip">SEQ · ARP</p><h3>Notes, chords and a piano roll</h3><p>A note sequencer with an editable clip, an arpeggiator on top, chord mode and microtuning.</p></div>
+      <div class="card"><p class="strip">Modulation</p><h3>Map anything onto any knob</h3><p>Six envelopes, two LFOs, a step modulator, a 16-slot matrix and four macros.</p></div>
+      <div class="card"><p class="strip">Effects</p><h3>Eight slots, any order</h3><p>Distortion, chorus, delay, reverb, phaser, granular, resonators, tape stop and more.</p></div>
+      <div class="card"><p class="strip">Presets</p><h3>185 to start from</h3><p>Basses, acid, leads, pads, plucks, keys, a concert grand, odd meters and microtonal banks.</p></div>
+      <div class="card"><p class="strip">Look</p><h3>Studio Hardware</h3><p>Lit modules that react to the sound, ECO mode for slower machines, and a Christmas theme in December.</p></div>
+    </section>
+
+    <section class="rack install" id="install" aria-labelledby="install-title">
+      <div class="card">
+        <p class="strip" id="install-title">Install · macOS</p>
+        <ol>
+          <li>Unzip and move <code>SKIFT.vst3</code> to <code>~/Library/Audio/Plug-Ins/VST3/</code>, or <code>SKIFT.app</code> to <code>Applications</code>.</li>
+          <li>SKIFT is not notarized by Apple, so macOS blocks it the first time. For the app: open it once, then choose <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security.</li>
+          <li>For the plugin, clear the download flag in Terminal, then rescan plugins in your host:</li>
+        </ol>
+        <pre><code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SKIFT.vst3</code></pre>
+      </div>
+      <div class="card">
+        <p class="strip">Install · Windows</p>
+        <ol>
+          <li>Unzip and move <code>SKIFT.vst3</code> to <code>C:\Program Files\Common Files\VST3\</code>, then rescan plugins in your host.</li>
+          <li>The standalone <code>SKIFT.exe</code> runs from anywhere. If SmartScreen warns about an unknown publisher, choose <strong>More info → Run anyway</strong>.</li>
+          <li>No Visual C++ runtime needed.</li>
+        </ol>
+        <p>SKIFT checks once a day for a newer version and shows an <strong>UPDATE</strong> key when there is one. You can turn that off in its settings.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>SKIFT by <a href="https://hellquist.org">Hellquist Music</a> · free software under the <a href="https://github.com/hellquist413/SKIFT/blob/main/LICENSE">GNU AGPLv3</a> · built with JUCE</span>
+    <span><a href="https://github.com/hellquist413/SKIFT">Source on GitHub</a> · <a href="https://github.com/hellquist413/SKIFT/issues">Report a problem</a> · VST is a registered trademark of Steinberg Media Technologies GmbH</span>
+  </footer>
+</div>
+
+<script>
+  // Progressive: without script both screenshots show and both platforms look the same
+  document.documentElement.classList.add('js');
+  (function () {
+    var ua = navigator.userAgent || '';
+    var os = /Windows/i.test(ua) ? 'win' : /Mac OS X|Macintosh/i.test(ua) && !/iPhone|iPad/i.test(ua) ? 'mac' : null;
+    if (os) {
+      var mine = document.querySelector('.platform[data-os="' + os + '"]');
+      if (mine) { mine.classList.add('mine'); mine.parentNode.insertBefore(mine, mine.parentNode.querySelector('.platform')); }
+    }
+    var toggle = document.querySelector('.toggle');
+    var figures = document.querySelectorAll('.shot figure');
+    toggle.hidden = false;
+    function show(which) {
+      figures.forEach(function (f) { f.hidden = f.getAttribute('data-shot') !== which; });
+      toggle.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-show') === which)); });
+    }
+    toggle.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) show(b.getAttribute('data-show')); });
+    show('scopes');
+  })();
+</script>
+</body>
+</html>

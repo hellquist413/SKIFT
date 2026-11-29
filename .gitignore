@@ -1,0 +1,11 @@
+# Build output
+/build/
+/build-*/
+/Builds/
+.cache/
+
+# macOS
+.DS_Store
+
+# Local agent worktrees and settings
+.claude/
