@@ -97,6 +97,19 @@
   .platform.mine h2 span.yours { display: inline; }
   h2 span.yours { display: none; font: 600 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
   .more { margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .support {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--edge);
+  }
+  .support p { margin: 0; font-size: 14px; color: var(--muted); max-width: 42ch; }
+  .donate {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px;
+    font: 700 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
+    color: var(--text); background: var(--chassis); border: 1px solid var(--coral);
+    transition: background-color .15s ease;
+  }
+  .donate:hover { background: #2a1714; }
+  .donate::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
   .more a { color: var(--muted); }
 
   /* Screenshot with a scopes toggle */
@@ -152,6 +165,7 @@
       <a href="#download">Download</a>
       <a class="optional" href="https://github.com/hellquist413/SKIFT/blob/main/docs/MANUAL.md">Manual</a>
       <a href="https://github.com/hellquist413/SKIFT">GitHub</a>
+      <a href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG">Donate</a>
       <a class="optional" href="https://hellquist.org">Hellquist</a>
     </nav>
   </header>
@@ -192,6 +206,10 @@
           <a href="https://github.com/hellquist413/SKIFT/releases">all versions</a> ·
           <a href="#install">how to install</a>
         </p>
+        <div class="support">
+          <p>SKIFT is free. If you use it and want to support its development, a donation helps.</p>
+          <a class="donate" href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG">Donate via PayPal</a>
+        </div>
       </div>
     </section>
 
@@ -248,7 +266,7 @@
 
   <footer>
     <span>SKIFT by <a href="https://hellquist.org">Hellquist Music</a> · free software under the <a href="https://github.com/hellquist413/SKIFT/blob/main/LICENSE">GNU AGPLv3</a> · built with JUCE</span>
-    <span><a href="https://github.com/hellquist413/SKIFT">Source on GitHub</a> · <a href="https://github.com/hellquist413/SKIFT/issues">Report a problem</a> · VST is a registered trademark of Steinberg Media Technologies GmbH</span>
+    <span><a href="https://github.com/hellquist413/SKIFT">Source on GitHub</a> · <a href="https://github.com/hellquist413/SKIFT/issues">Report a problem</a> · <a href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG">Donate</a> · VST is a registered trademark of Steinberg Media Technologies GmbH</span>
   </footer>
 </div>
 

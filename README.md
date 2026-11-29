@@ -45,6 +45,11 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SKIFT.vst3 ~/Librar
 
 **Windows:** SmartScreen may warn about an unknown publisher; choose **More info → Run anyway**.
 
+## Support SKIFT
+
+SKIFT is free. If you use it and want to support its development, you can
+[donate via PayPal](https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG). The **DONATE** key in SKIFT's header opens the same page.
+
 ## Building
 
 Requirements: CMake 3.22 or newer, a C++20 compiler (Xcode on macOS, Visual Studio with MSVC on
