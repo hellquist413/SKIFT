@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 52 44" role="img" aria-label="SKIFT"><title>SKIFT</title>
+<defs>
+<linearGradient id="lo" gradientUnits="userSpaceOnUse" x1="48" y1="20.8" x2="10" y2="35.2"><stop offset="0" stop-color="#4fdcff"/><stop offset=".52" stop-color="#3aa2ff"/><stop offset="1" stop-color="#2585e6"/></linearGradient>
+<linearGradient id="up" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="16.4"><stop offset="0" stop-color="#f1f4fb"/><stop offset=".55" stop-color="#cfd6e6"/><stop offset="1" stop-color="#9aa4bc"/></linearGradient>
+<linearGradient id="wd" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="40"><stop offset="0" stop-color="#f0f4fc"/><stop offset=".52" stop-color="#cfd7e8"/><stop offset="1" stop-color="#9eb1ce"/></linearGradient>
+<clipPath id="cu"><path d="M8 2L38 2L30 16.4L0 16.4Z"/></clipPath><clipPath id="cl"><path d="M18 20.8L48 20.8L40 35.2L10 35.2Z"/></clipPath><clipPath id="cw"><path d="M116.8 0L116.8 6.72L82.2 6.72C80.279 6.72 78.72 8.279 78.72 10.2L78.72 13.16C78.72 15.081 80.279 16.64 82.2 16.64L106.6 16.64C112.23 16.64 116.8 21.21 116.8 26.84L116.8 29.8C116.8 35.43 112.23 40 106.6 40L72 40L72 33.28L106.6 33.28C108.521 33.28 110.08 31.721 110.08 29.8L110.08 26.84C110.08 24.919 108.521 23.36 106.6 23.36L82.2 23.36C76.57 23.36 72 18.79 72 13.16L72 10.2C72 4.57 76.57 0 82.2 0ZM130 0L136.72 0L136.72 16.64L147.328 16.64L166.461 0L175.6 0L155.37 20L175.6 40L166.461 40L147.328 23.36L136.72 23.36L136.72 40L130 40ZM188.8 0L195.52 0L195.52 40L188.8 40ZM252 0L252 6.72L219 6.72C217.079 6.72 215.52 8.279 215.52 10.2L215.52 16.64L247.68 16.64L247.68 23.36L215.52 23.36L215.52 40L208.8 40L208.8 10.2C208.8 4.57 213.37 0 219 0ZM263.2 0L309.6 0L309.6 6.72L289.76 6.72L289.76 40L283.04 40L283.04 6.72L263.2 6.72Z"/></clipPath>
+</defs>
+<path d="M8 2L38 2L30 16.4L0 16.4Z" fill="#000" fill-opacity=".55" transform="translate(0 2.667)"/><path d="M18 20.8L48 20.8L40 35.2L10 35.2Z" fill="#000" fill-opacity=".55" transform="translate(0 2.667)"/>
+<path d="M18 20.8L48 20.8L40 35.2L10 35.2Z" fill="url(#lo)"/><path d="M8 2L38 2L30 16.4L0 16.4Z" fill="url(#up)"/>
+<g clip-path="url(#cu)"><path d="M8 2L38 2L30 16.4L0 16.4Z" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="2.182" transform="translate(0 1.212)"/></g>
+<g clip-path="url(#cl)"><path d="M18 20.8L48 20.8L40 35.2L10 35.2Z" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.182" transform="translate(0 1.212)"/></g>
+</svg>

@@ -10,7 +10,8 @@
 <meta property="og:image" content="https://skift.hellquist.org/img/skift-scopes.jpg">
 <meta property="og:url" content="https://skift.hellquist.org/">
 <meta name="theme-color" content="#0a0b10">
-<link rel="icon" href="img/favicon.png" type="image/png">
+<link rel="icon" href="img/skift-mark.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon.png" type="image/png" sizes="64x64">
 <style>
   :root {
     --chassis: #0a0b10;
@@ -45,8 +46,8 @@
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
     padding: 14px 0;
   }
-  .wordmark { font-weight: 800; letter-spacing: 0.32em; font-size: 22px; color: #fff; text-decoration: none; }
-  .wordmark span { color: var(--accent); }
+  .wordmark { display: block; line-height: 0; }
+  .wordmark img { height: 26px; width: auto; }   /* the synth's own header lockup (img/skift-logo.svg) */
   .top nav { display: flex; gap: 18px; font-size: 14px; }
   .top nav a { color: var(--muted); text-decoration: none; }
   .top nav a:hover { color: var(--text); }
@@ -150,7 +151,9 @@
   }
   @media (max-width: 560px) {
     .modules, .buttons { grid-template-columns: 1fr; }
-    .top nav { gap: 12px; }
+    .top { flex-wrap: wrap; row-gap: 8px; }
+    .top nav { gap: 12px; font-size: 13px; }
+    .wordmark img { height: 20px; }
     .top nav .optional { display: none; }
     .card { padding: 18px; }
   }
@@ -160,7 +163,7 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="wordmark" href="./" aria-label="SKIFT home">SKIF<span>T</span></a>
+    <a class="wordmark" href="./"><img src="img/skift-logo.svg" width="186" height="26" alt="SKIFT"></a>
     <nav aria-label="Main">
       <a href="#download">Download</a>
       <a class="optional" href="https://github.com/hellquist413/SKIFT/blob/main/docs/MANUAL.md">Manual</a>
