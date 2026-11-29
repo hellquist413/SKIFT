@@ -127,6 +127,19 @@
   .combo h3 { margin: 0 0 6px; font-size: 16px; }
   .combo .card > p:not(.strip) { margin: 0; color: var(--muted); font-size: 14.5px; }
   .modules { grid-template-columns: repeat(3, 1fr); }
+  /* Two screenshots on top of each other, fading from one to the other; hovering holds the current one */
+  .fader { position: relative; }
+  .fader img.second { position: absolute; inset: 0; }
+  .fader .second { animation: crossfade 12s ease-in-out infinite; }
+  .fader .tag.first { animation: crossfade-out 12s ease-in-out infinite; }
+  .fader:hover .second, .fader:hover .tag { animation-play-state: paused; }
+  .fader .tag {
+    position: absolute; left: 14px; bottom: 14px; padding: 7px 10px; border-radius: 6px;
+    font: 700 12px/1 var(--mono); letter-spacing: .12em; color: #fff;
+    background: rgba(10, 11, 16, .82); border: 1px solid var(--accent);
+  }
+  @keyframes crossfade { 0%, 42% { opacity: 0; } 50%, 92% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes crossfade-out { 0%, 42% { opacity: 1; } 50%, 92% { opacity: 0; } 100% { opacity: 1; } }
   .modules h3 { margin: 0 0 6px; font-size: 16px; }
   .modules p { margin: 0; color: var(--muted); font-size: 14.5px; }
 
@@ -153,7 +166,12 @@
     .top nav .optional { display: none; }
     .card { padding: 18px; }
   }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    .fader .second, .fader .tag { animation: none; }
+    .fader img.second { position: static; margin-top: 8px; }   /* both shown, one under the other */
+    .fader .tag { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -226,8 +244,13 @@
         <p>Each one plays on its own, and their power keys let all three run at the same time. In <strong>Follow SEQ</strong>, every step of the SEQ clip starts an arpeggio on its note, while FX-SEQ gates, chops, filters and throws the result into reverb and echo, step by step. <strong>PLAY</strong> runs it all without holding a key, and macro keyframes move the sound along the clip.</p>
       </div>
       <figure class="card shot wide">
-        <img src="img/skift-seq.jpg" width="2680" height="1700" alt="SKIFT's sequencer panel expanded: a piano roll with a clip of notes, SEQ and ARP both on in Follow SEQ mode, and the scopes below" loading="lazy">
-        <figcaption>SEQ expanded to the whole page: the clip in the piano roll, ARP on in Follow SEQ, FX-SEQ running alongside (preset TIV Crypto Bach Toccata).</figcaption>
+        <div class="fader">
+          <img class="first" src="img/skift-seq.jpg" width="2680" height="1700" alt="SEQ and ARP expanded: a clip of notes in the piano roll, ARP on in Follow SEQ" loading="lazy">
+          <img class="second" src="img/skift-fxseq.jpg" width="2680" height="1700" alt="FX-SEQ expanded: TUNE, FILT, PHASER and TREM lanes playing the effects over twelve steps" loading="lazy">
+          <span class="tag first" aria-hidden="true">SEQ · ARP</span>
+          <span class="tag second" aria-hidden="true">FX-SEQ</span>
+        </div>
+        <figcaption>One preset, two views of the lower panel expanded: SEQ's clip with the ARP in Follow SEQ, and FX-SEQ's lanes playing the effects over the same notes (preset TIV Crypto Bach Toccata).</figcaption>
       </figure>
       <div class="card"><p class="strip">FX-SEQ</p><h3>A step sequencer for the effects</h3><p>Lanes for TUNE (±48 semitones), GATE, CHOP into grains, FILT, REV, ECHO, TIME ratchets, BEND and HOLD, plus up to six lanes that play any effect of the rack. 108 presets, 22 rhythms to set on a lane, RND ALL for a new pattern, and meters from 2/4 to 15/16.</p></div>
       <div class="card"><p class="strip">SEQ</p><h3>A clip of notes in a piano roll</h3><p>Up to 4096 steps and 2048 notes, chords included, played from the key you hold. Draw, select, stretch and move notes, set a loop anywhere in the clip, add accents and slides. 104 patterns and written-out pieces to start from.</p></div>
