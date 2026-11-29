@@ -1,6 +1,6 @@
 # SKIFT
 
-![SKIFT's synth page](docs/images/skift.png)
+![SKIFT's synth page: a sample, an FM and a wavetable oscillator, with FX-SEQ playing the effects](docs/images/skift.png)
 
 <img src="docs/images/vst-compatible.png" alt="VST Compatible" width="110" align="right">
 
@@ -9,17 +9,20 @@ Audio Unit and a standalone app on macOS, and as a VST3 and a standalone app on 
 plugin can be built as an option. Windows builds link the C++ runtime statically, so they need no
 Visual C++ Redistributable.
 
+- **Three sequencers that play together**: FX-SEQ plays the effects step by step (gate, chop,
+  filter, reverb, echo, ratchets, pitch and any effect of the rack), SEQ plays a clip of notes from a
+  piano roll, and the ARP arpeggiates on top of it. Run one, two or all three at once.
 - **Three oscillators**, each switchable between analog shapes, wavetables, FM, noise, a sub
   oscillator and samples.
 - **Two filters** with a wide range of models, run in series or in parallel.
 - **Six envelopes**, two LFOs and a step modulator, routed through a 16-slot modulation matrix or by
   mapping a source straight onto any knob.
-- **FX-SEQ**, a step sequencer of effect lanes (gate, chop, filter, reverb, echo, pitch and more),
-  plus a note sequencer and an arpeggiator.
 - **An eight-slot effects rack**, macros, chord mode, microtuning and 185 factory presets.
 
 The user manual is in [docs/MANUAL.md](docs/MANUAL.md). The release page is
 [skift.hellquist.org](https://skift.hellquist.org).
+
+<a href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG"><img src="docs/images/donate.svg" width="300" height="64" alt="Donate to SKIFT via PayPal"></a>
 
 ## Download and install
 

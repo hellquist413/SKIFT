@@ -7,7 +7,7 @@
 <meta name="description" content="SKIFT is a free polyphonic synthesizer by Hellquist Music: three oscillators, two filters, an effects sequencer, a note sequencer and 185 presets. VST3 and standalone for macOS and Windows.">
 <meta property="og:title" content="SKIFT — free polyphonic synthesizer">
 <meta property="og:description" content="VST3 and standalone for macOS and Windows. Free and open source.">
-<meta property="og:image" content="https://skift.hellquist.org/img/skift-scopes.jpg">
+<meta property="og:image" content="https://skift.hellquist.org/img/skift.jpg">
 <meta property="og:url" content="https://skift.hellquist.org/">
 <meta name="theme-color" content="#0a0b10">
 <link rel="icon" href="img/skift-mark.svg" type="image/svg+xml">
@@ -113,24 +113,20 @@
   .donate::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
   .more a { color: var(--muted); }
 
-  /* Screenshot with a scopes toggle */
+  /* Screenshots */
   .shot { padding: 14px; }
-  .shot-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .shot-head .strip { margin: 0; }
-  .toggle { display: inline-flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
-  .toggle button {
-    font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
-    color: var(--muted); background: var(--chassis); border: 0; padding: 9px 12px; cursor: pointer;
-  }
-  .toggle button[aria-pressed="true"] { background: var(--accent-soft); color: #fff; }
-  .shot figure { margin: 0; }
+  .shot figure, figure.shot { margin: 0; }
   .shot img { display: block; width: 100%; height: auto; border-radius: 6px; background: #000; }
   .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
-  .js .shot figure[hidden] { display: none; }
-  .no-js-both figure + figure { margin-top: 14px; }
 
   /* Modules */
-  .modules { grid-template-columns: repeat(4, 1fr); }
+  .combo { grid-template-columns: repeat(3, 1fr); }
+  .combo .intro, .combo .wide { grid-column: 1 / -1; }
+  .combo .intro h2 { font-size: clamp(22px, 2.6vw, 30px); margin: 0 0 10px; }
+  .combo .intro p { color: var(--muted); max-width: 80ch; margin: 0; font-size: 16px; }
+  .combo h3 { margin: 0 0 6px; font-size: 16px; }
+  .combo .card > p:not(.strip) { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .modules { grid-template-columns: repeat(3, 1fr); }
   .modules h3 { margin: 0 0 6px; font-size: 16px; }
   .modules p { margin: 0; color: var(--muted); font-size: 14.5px; }
 
@@ -147,10 +143,10 @@
 
   @media (max-width: 960px) {
     .hero, .install { grid-template-columns: 1fr; }
-    .modules { grid-template-columns: 1fr 1fr; }
+    .modules, .combo { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 560px) {
-    .modules, .buttons { grid-template-columns: 1fr; }
+    .modules, .combo, .buttons { grid-template-columns: 1fr; }
     .top { flex-wrap: wrap; row-gap: 8px; }
     .top nav { gap: 12px; font-size: 13px; }
     .wordmark img { height: 20px; }
@@ -174,11 +170,18 @@
   </header>
 
   <main class="rack">
+    <section class="card shot" aria-label="SKIFT playing">
+      <figure>
+        <img src="img/skift.jpg" width="2680" height="1700" alt="SKIFT playing the preset SEQ Minimal Tribal Hook: a sample, an FM and a wavetable oscillator on top, FX-SEQ running below, the scopes along the bottom">
+        <figcaption>Three oscillators, each its own kind (here a sample, FM and a wavetable), with FX-SEQ playing the effects below.</figcaption>
+      </figure>
+    </section>
+
     <section class="rack hero" aria-labelledby="title">
       <div class="card">
         <p class="strip">Synthesizer · v1.0.0</p>
-        <h1 id="title">A free polyphonic synth with a sequencer built into its effects.</h1>
-        <p class="lead">Three oscillators, two filters, a modulation matrix, an eight-slot effects rack, a step sequencer that plays the effects, a note sequencer with a piano roll and 185 presets to start from. VST3 and standalone, for macOS and Windows.</p>
+        <h1 id="title">A free synth built around three sequencers that play together.</h1>
+        <p class="lead">FX-SEQ plays the effects step by step, SEQ plays a clip of notes from a piano roll, and the ARP arpeggiates on top of it: run one, two or all three at once. Around them: three oscillators, two filters, a modulation matrix, an eight-slot effects rack and 185 presets. VST3 and standalone, for macOS and Windows.</p>
         <ul class="facts" aria-label="At a glance">
           <li>Free &amp; open source</li>
           <li>VST3 · AU · Standalone</li>
@@ -216,33 +219,35 @@
       </div>
     </section>
 
-    <section class="card shot" aria-labelledby="shot-title">
-      <div class="shot-head">
-        <p class="strip" id="shot-title">The synth page, playing</p>
-        <div class="toggle" role="group" aria-label="Screenshot" hidden>
-          <button type="button" data-show="scopes" aria-pressed="true">With scopes</button>
-          <button type="button" data-show="plain" aria-pressed="false">Without</button>
-        </div>
+    <section class="rack combo" aria-labelledby="seq-title">
+      <div class="card intro">
+        <p class="strip">The sequencers</p>
+        <h2 id="seq-title">FX-SEQ, SEQ and ARP: the full combo</h2>
+        <p>Each one plays on its own, and their power keys let all three run at the same time. In <strong>Follow SEQ</strong>, every step of the SEQ clip starts an arpeggio on its note, while FX-SEQ gates, chops, filters and throws the result into reverb and echo, step by step. <strong>PLAY</strong> runs it all without holding a key, and macro keyframes move the sound along the clip.</p>
       </div>
-      <figure data-shot="scopes">
-        <img src="img/skift-scopes.jpg" width="2680" height="1700" alt="SKIFT playing a preset, with the scope, spectrum, 3D waterfall and vectorscope open along the bottom">
-        <figcaption>With the DOCK open: scope, spectrum, 3D waterfall and vectorscope of the output, live.</figcaption>
+      <figure class="card shot wide">
+        <img src="img/skift-seq.jpg" width="2680" height="1700" alt="SKIFT's sequencer panel expanded: a piano roll with a clip of notes, SEQ and ARP both on in Follow SEQ mode, and the scopes below" loading="lazy">
+        <figcaption>SEQ expanded to the whole page: the clip in the piano roll, ARP on in Follow SEQ, FX-SEQ running alongside (preset TIV Crypto Bach Toccata).</figcaption>
       </figure>
-      <figure data-shot="plain">
-        <img src="img/skift.jpg" width="2680" height="1700" alt="SKIFT playing a preset: oscillators, filters, envelopes, the FX-SEQ sequencer and the macros on one page" loading="lazy">
-        <figcaption>Without the dock: oscillators, filters and envelopes on top, the sequencers below, macros and voice settings on the right.</figcaption>
+      <div class="card"><p class="strip">FX-SEQ</p><h3>A step sequencer for the effects</h3><p>Lanes for TUNE (±48 semitones), GATE, CHOP into grains, FILT, REV, ECHO, TIME ratchets, BEND and HOLD, plus up to six lanes that play any effect of the rack. 108 presets, 22 rhythms to set on a lane, RND ALL for a new pattern, and meters from 2/4 to 15/16.</p></div>
+      <div class="card"><p class="strip">SEQ</p><h3>A clip of notes in a piano roll</h3><p>Up to 4096 steps and 2048 notes, chords included, played from the key you hold. Draw, select, stretch and move notes, set a loop anywhere in the clip, add accents and slides. 104 patterns and written-out pieces to start from.</p></div>
+      <div class="card"><p class="strip">ARP</p><h3>An arpeggiator on top</h3><p>Seven patterns over one to four octaves, progressions, glide and latch. Its own gate, swing and note value, also when it plays over SEQ. MOD places macro keyframes over the notes.</p></div>
+    </section>
+
+    <section class="rack combo" aria-labelledby="fx-title">
+      <figure class="card shot wide">
+        <img src="img/skift-fx.jpg" width="2680" height="1700" alt="SKIFT's FX page: eight effect slots in a row, with chorus, delay and reverb in use, and the MOD panel below with two LFOs, a step modulator and an envelope" loading="lazy">
+        <figcaption id="fx-title">The FX page: an eight-slot rack in any order, with MOD below it (two LFOs, a step modulator and the envelopes).</figcaption>
       </figure>
     </section>
 
-    <section class="rack modules" aria-label="What is in it">
+    <section class="rack modules" aria-label="What else is in it">
       <div class="card"><p class="strip">Oscillators</p><h3>Three, each its own kind</h3><p>Analog shapes, 20 wavetable banks with warp, FM, noise, a sub oscillator, or a sample: 12 built in or your own file.</p></div>
       <div class="card"><p class="strip">Filters</p><h3>Two, in series or parallel</h3><p>A wide range of filter models with drive, envelope and key tracking, routed either way.</p></div>
-      <div class="card"><p class="strip">FX-SEQ</p><h3>A sequencer that plays the effects</h3><p>Step lanes for gate, chop, filter, reverb, echo, pitch and more, synced to the host.</p></div>
-      <div class="card"><p class="strip">SEQ · ARP</p><h3>Notes, chords and a piano roll</h3><p>A note sequencer with an editable clip, an arpeggiator on top, chord mode and microtuning.</p></div>
       <div class="card"><p class="strip">Modulation</p><h3>Map anything onto any knob</h3><p>Six envelopes, two LFOs, a step modulator, a 16-slot matrix and four macros.</p></div>
       <div class="card"><p class="strip">Effects</p><h3>Eight slots, any order</h3><p>Distortion, chorus, delay, reverb, phaser, granular, resonators, tape stop and more.</p></div>
       <div class="card"><p class="strip">Presets</p><h3>185 to start from</h3><p>Basses, acid, leads, pads, plucks, keys, a concert grand, odd meters and microtonal banks.</p></div>
-      <div class="card"><p class="strip">Look</p><h3>Studio Hardware</h3><p>Lit modules that react to the sound, ECO mode for slower machines, and a Christmas theme in December.</p></div>
+      <div class="card"><p class="strip">Look</p><h3>Studio Hardware</h3><p>Ambient light that follows the sound, ECO mode for slower machines, and a Christmas theme in December.</p></div>
     </section>
 
     <section class="rack install" id="install" aria-labelledby="install-title">
@@ -274,7 +279,7 @@
 </div>
 
 <script>
-  // Progressive: without script both screenshots show and both platforms look the same
+  // Progressive: without script both platforms look the same
   document.documentElement.classList.add('js');
   (function () {
     var ua = navigator.userAgent || '';
@@ -283,15 +288,6 @@
       var mine = document.querySelector('.platform[data-os="' + os + '"]');
       if (mine) { mine.classList.add('mine'); mine.parentNode.insertBefore(mine, mine.parentNode.querySelector('.platform')); }
     }
-    var toggle = document.querySelector('.toggle');
-    var figures = document.querySelectorAll('.shot figure');
-    toggle.hidden = false;
-    function show(which) {
-      figures.forEach(function (f) { f.hidden = f.getAttribute('data-shot') !== which; });
-      toggle.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-show') === which)); });
-    }
-    toggle.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) show(b.getAttribute('data-show')); });
-    show('scopes');
   })();
 </script>
 </body>
