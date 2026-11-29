@@ -118,6 +118,7 @@
   .shot figure, figure.shot { margin: 0; }
   .shot img { display: block; width: 100%; height: auto; border-radius: 6px; background: #000; }
   .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .shot video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; background: #000; }
 
   /* Modules */
   .combo { grid-template-columns: repeat(3, 1fr); }
@@ -245,6 +246,17 @@
           <a class="donate" href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG">Donate via PayPal</a>
         </div>
       </div>
+    </section>
+
+    <section class="card shot" aria-labelledby="demo-title">
+      <figure>
+        <p class="strip" id="demo-title">Demo · one minute, with sound</p>
+        <video controls preload="metadata" playsinline width="1920" height="1080" poster="img/skift-demo-poster.jpg" aria-describedby="demo-cap">
+          <source src="media/skift-demo.mp4" type="video/mp4">
+          <a href="media/skift-demo.mp4">Download the demo video (MP4)</a>
+        </video>
+        <figcaption id="demo-cap">A minute of SKIFT: SEQ, the ARP and FX-SEQ playing, preset after preset.</figcaption>
+      </figure>
     </section>
 
     <section class="rack combo" aria-labelledby="seq-title">
