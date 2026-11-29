@@ -127,19 +127,30 @@
   .combo h3 { margin: 0 0 6px; font-size: 16px; }
   .combo .card > p:not(.strip) { margin: 0; color: var(--muted); font-size: 14.5px; }
   .modules { grid-template-columns: repeat(3, 1fr); }
-  /* Two screenshots on top of each other, fading from one to the other; hovering holds the current one */
-  .fader { position: relative; }
-  .fader img.second { position: absolute; inset: 0; }
-  .fader .second { animation: crossfade 12s ease-in-out infinite; }
-  .fader .tag.first { animation: crossfade-out 12s ease-in-out infinite; }
-  .fader:hover .second, .fader:hover .tag { animation-play-state: paused; }
+  /* Screenshots on top of each other, fading from one to the next; hovering holds the current one */
+  .fader { display: grid; }
+  .fader .slide { grid-area: 1 / 1; position: relative; animation: cycle3 18s ease-in-out infinite; }
+  .fader .slide.two { animation-delay: -12s; }
+  .fader .slide.three { animation-delay: -6s; }
+  .fader:hover .slide { animation-play-state: paused; }
   .fader .tag {
     position: absolute; left: 14px; bottom: 14px; padding: 7px 10px; border-radius: 6px;
     font: 700 12px/1 var(--mono); letter-spacing: .12em; color: #fff;
     background: rgba(10, 11, 16, .82); border: 1px solid var(--accent);
   }
-  @keyframes crossfade { 0%, 42% { opacity: 0; } 50%, 92% { opacity: 1; } 100% { opacity: 0; } }
-  @keyframes crossfade-out { 0%, 42% { opacity: 1; } 50%, 92% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes cycle3 { 0%, 30% { opacity: 1; } 34%, 96% { opacity: 0; } 100% { opacity: 1; } }
+  .play { grid-template-columns: repeat(4, 1fr); }
+  .play .intro { grid-column: 1 / -1; }
+  .play .intro h2 { font-size: clamp(22px, 2.6vw, 30px); margin: 0 0 10px; }
+  .play .intro p { color: var(--muted); max-width: 80ch; margin: 0; font-size: 16px; }
+  .play h3 { margin: 0 0 6px; font-size: 16px; }
+  .play .card > p:not(.key):not(.strip) { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .key {   /* the synth's own key, drawn as on its panel */
+    display: inline-block; margin: 0 0 14px; padding: 7px 11px; border-radius: 6px;
+    font: 700 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+    color: #e8f2ff; background: linear-gradient(180deg, #2b3140, #1f2430); border: 1px solid #3a4152;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 1px 0 rgba(0,0,0,.6);
+  }
   .modules h3 { margin: 0 0 6px; font-size: 16px; }
   .modules p { margin: 0; color: var(--muted); font-size: 14.5px; }
 
@@ -156,10 +167,10 @@
 
   @media (max-width: 960px) {
     .hero, .install { grid-template-columns: 1fr; }
-    .modules, .combo { grid-template-columns: 1fr 1fr; }
+    .modules, .combo, .play { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 560px) {
-    .modules, .combo, .buttons { grid-template-columns: 1fr; }
+    .modules, .combo, .play, .buttons { grid-template-columns: 1fr; }
     .top { flex-wrap: wrap; row-gap: 8px; }
     .top nav { gap: 12px; font-size: 13px; }
     .wordmark img { height: 20px; }
@@ -168,9 +179,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; }
-    .fader .second, .fader .tag { animation: none; }
-    .fader img.second { position: static; margin-top: 8px; }   /* both shown, one under the other */
-    .fader .tag { display: none; }
+    .fader .slide { animation: none; grid-area: auto; }   /* all shown, one under the other */
+    .fader .slide + .slide { margin-top: 8px; }
   }
 </style>
 </head>
@@ -245,16 +255,36 @@
       </div>
       <figure class="card shot wide">
         <div class="fader">
-          <img class="first" src="img/skift-seq.jpg" width="2680" height="1700" alt="SEQ and ARP expanded: a clip of notes in the piano roll, ARP on in Follow SEQ" loading="lazy">
-          <img class="second" src="img/skift-fxseq.jpg" width="2680" height="1700" alt="FX-SEQ expanded: TUNE, FILT, PHASER and TREM lanes playing the effects over twelve steps" loading="lazy">
-          <span class="tag first" aria-hidden="true">SEQ · ARP</span>
-          <span class="tag second" aria-hidden="true">FX-SEQ</span>
+          <div class="slide one">
+            <img src="img/skift-seq.jpg" width="2680" height="1700" alt="SEQ expanded: a clip of notes in the piano roll, with the ARP on in Follow SEQ" loading="lazy">
+            <span class="tag" aria-hidden="true">SEQ · ARP</span>
+          </div>
+          <div class="slide two">
+            <img src="img/skift-arp.jpg" width="2680" height="1700" alt="The ARP expanded, playing a held chord: a falling arpeggio over three octaves with the current note lit" loading="lazy">
+            <span class="tag" aria-hidden="true">ARP</span>
+          </div>
+          <div class="slide three">
+            <img src="img/skift-fxseq.jpg" width="2680" height="1700" alt="FX-SEQ expanded with six lanes playing: TUNE, GATE, CHOP, REV, STUTTER and RING over sixteen steps" loading="lazy">
+            <span class="tag" aria-hidden="true">FX-SEQ</span>
+          </div>
         </div>
-        <figcaption>One preset, two views of the lower panel expanded: SEQ's clip with the ARP in Follow SEQ, and FX-SEQ's lanes playing the effects over the same notes (preset TIV Crypto Bach Toccata).</figcaption>
+        <figcaption>The lower panel expanded, three ways: SEQ's clip with the ARP in Follow SEQ (TIV Crypto Bach Toccata), the ARP playing a held chord (ARP Kali Circuit), and FX-SEQ with six lanes at work (FX Acid Glitch Throw).</figcaption>
       </figure>
       <div class="card"><p class="strip">FX-SEQ</p><h3>A step sequencer for the effects</h3><p>Lanes for TUNE (±48 semitones), GATE, CHOP into grains, FILT, REV, ECHO, TIME ratchets, BEND and HOLD, plus up to six lanes that play any effect of the rack. 108 presets, 22 rhythms to set on a lane, RND ALL for a new pattern, and meters from 2/4 to 15/16.</p></div>
       <div class="card"><p class="strip">SEQ</p><h3>A clip of notes in a piano roll</h3><p>Up to 4096 steps and 2048 notes, chords included, played from the key you hold. Draw, select, stretch and move notes, set a loop anywhere in the clip, add accents and slides. 104 patterns and written-out pieces to start from.</p></div>
       <div class="card"><p class="strip">ARP</p><h3>An arpeggiator on top</h3><p>Seven patterns over one to four octaves, progressions, glide and latch. Its own gate, swing and note value, also when it plays over SEQ. MOD places macro keyframes over the notes.</p></div>
+    </section>
+
+    <section class="rack play" aria-labelledby="play-title">
+      <div class="card intro">
+        <p class="strip">Experiment</p>
+        <h2 id="play-title">Lock what you like, change the rest</h2>
+        <p>Finding a sound in SKIFT is quick: keep the part that works, swap or roll the dice on everything else, and step back when you go too far.</p>
+      </div>
+      <div class="card"><p class="key">Lock</p><h3>Keep a section</h3><p>The FX rack, FX-SEQ, SEQ and ARP (together) and MOD (LFOs, step modulator, envelopes, matrix and macros) each have a lock. Locked sections stay when you load another preset, and every FX-SEQ lane has a lock of its own.</p></div>
+      <div class="card"><p class="key">‹ Preset ›</p><h3>Swap the rest</h3><p>Step through 185 sounds with the arrows by the preset name, and through 108 FX-SEQ presets, 104 SEQ patterns and 51 ARP presets in their own menus. Play bass after bass through the same FX-SEQ pattern, or one sound through pattern after pattern.</p></div>
+      <div class="card"><p class="key">RND ALL</p><h3>Roll the dice</h3><p>RND ALL writes a new musical FX-SEQ, with new lanes, effects and effect presets, and keeps the lanes you locked. RND on a lane rolls only its steps, and RHYTHM sets one of 22 rhythms on a lane, rotated, inverted or combined.</p></div>
+      <div class="card"><p class="key">Undo · Save</p><h3>Keep what works</h3><p>Undo and redo step through every change. When it sounds right, save it as your own preset, or save just the FX-SEQ pattern to use under other sounds.</p></div>
     </section>
 
     <section class="rack combo" aria-labelledby="fx-title">
