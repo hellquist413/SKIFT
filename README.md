@@ -132,7 +132,7 @@ How to publish a release that the check picks up is described in
 | `Source/UI/` | The editor's panels, the Studio Hardware look, settings, donate and update check |
 | `Source/Presets/` | The preset manager |
 | `Tests/` | The preset check, the SEQ clip check and the SEQ trace |
-| `docs/` | The manual, the release procedure and each version's release notes |
+| `docs/` | The manual, the release procedure, each version's release notes and the [design decisions](docs/DECISIONS.md) |
 | `site/` | The release page at skift.hellquist.org |
 
 ## Licence
