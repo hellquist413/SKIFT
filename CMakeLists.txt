@@ -12,6 +12,8 @@ if(NOT DEFINED JUCE_ROOT)
     endif()
 endif()
 set(JUCE_ROOT "${JUCE_ROOT}" CACHE PATH "Path to the JUCE framework")
+# The JUCE version the releases are built with (.github/workflows/release.yml uses the same tag)
+set(SKIFT_JUCE_TAG "9.0.6" CACHE STRING "JUCE tag fetched when JUCE_ROOT has no JUCE")
 
 # Static MSVC runtime: the .exe/.vst3 run without the VC++ Redistributable installed
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -22,8 +24,20 @@ else()
     set(SYNTH_FORMATS VST3 Standalone)
 endif()
 
-# 2. Load JUCE
-add_subdirectory(${JUCE_ROOT} JUCE)
+# 2. Load JUCE: from JUCE_ROOT when it holds a JUCE checkout, otherwise fetched at configure time, so a
+# fresh clone builds with nothing but CMake and a compiler installed
+if(EXISTS "${JUCE_ROOT}/CMakeLists.txt")
+    add_subdirectory(${JUCE_ROOT} JUCE)
+else()
+    message(STATUS "No JUCE in ${JUCE_ROOT}: fetching JUCE ${SKIFT_JUCE_TAG}")
+    include(FetchContent)
+    FetchContent_Declare(JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG ${SKIFT_JUCE_TAG}
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(JUCE)
+endif()
 
 # CLAP is optional and off by default: configure with -DSKIFT_BUILD_CLAP=ON to build it. JUCE has no
 # CLAP format of its own, so the free-audio wrapper (MIT) adds one. It is fetched at configure time,
@@ -167,4 +181,30 @@ if(SKIFT_BUILD_CLAP)
     clap_juce_extensions_plugin(TARGET SKIFT
         CLAP_ID "com.hellquistmusic.skift"
         CLAP_FEATURES instrument synthesizer stereo)
+endif()
+
+# 7. Checks (only with SKIFT_BUILD_TESTS): the programs in Tests/ built against the plugin code, run with ctest.
+#    PresetCheck plays every factory preset and fails on silence, non-finite output, clipping or endless tails;
+#    SeqClipCheck covers the SEQ clip. SeqTrace is built but not run by ctest: it writes a log to diff by hand
+#    before and after a change to the sequencer (see Tests/run_seq_trace.sh).
+option(SKIFT_BUILD_TESTS "Build the checks in Tests/ and register them with ctest" OFF)
+if(SKIFT_BUILD_TESTS)
+    enable_testing()
+    set(SKIFT_PRESET_CHECK_SHARDS 4 CACHE STRING "Number of ctest entries the preset check is split into")
+
+    foreach(check PresetCheck SeqClipCheck SeqTrace)
+        add_executable(${check} Tests/${check}.cpp)
+        target_include_directories(${check} PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+            "$<TARGET_PROPERTY:SKIFT,INCLUDE_DIRECTORIES>")
+        target_compile_definitions(${check} PRIVATE "$<TARGET_PROPERTY:SKIFT,COMPILE_DEFINITIONS>")
+        target_compile_features(${check} PRIVATE cxx_std_20)
+        target_link_libraries(${check} PRIVATE SKIFT SkiftAssets)
+    endforeach()
+
+    math(EXPR lastShard "${SKIFT_PRESET_CHECK_SHARDS} - 1")
+    foreach(shard RANGE ${lastShard})
+        add_test(NAME preset_check_${shard} COMMAND PresetCheck ${shard} ${SKIFT_PRESET_CHECK_SHARDS})
+    endforeach()
+    add_test(NAME seq_clip_check COMMAND SeqClipCheck)
 endif()
