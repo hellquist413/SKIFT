@@ -72,6 +72,7 @@ juce_add_plugin(SKIFT
 target_sources(SKIFT PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginProcessorParameters.cpp
+    Source/PluginProcessorSequencers.cpp
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
