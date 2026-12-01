@@ -2,11 +2,16 @@ name: CI
 
 # Every pull request and every push to main: build SKIFT on macOS and Windows and run the checks in Tests/
 # (ctest) on macOS. Nothing is published; release.yml still builds the release files from a version tag.
+# A change that only touches text (docs, the site, Markdown, the licence or the issue forms) is not built:
+# it cannot change the plugin. When main requires these checks to pass, such changes need a check of their
+# own that reports success, or they will wait for checks that never run.
 
 on:
   pull_request:
+    paths-ignore: ["docs/**", "site/**", "**.md", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "site/**", "**.md", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
 
 permissions:
