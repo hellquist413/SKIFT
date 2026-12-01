@@ -23,11 +23,11 @@ jobs:
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: SKIFT
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: juce-framework/JUCE
           ref: ${{ env.JUCE_TAG }}
@@ -48,11 +48,11 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: SKIFT
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: juce-framework/JUCE
           ref: ${{ env.JUCE_TAG }}
