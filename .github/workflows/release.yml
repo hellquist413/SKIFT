@@ -20,11 +20,11 @@ jobs:
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: SKIFT
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: juce-framework/JUCE
           ref: ${{ env.JUCE_TAG }}
@@ -53,7 +53,7 @@ jobs:
           ditto -c -k --keepParent "$out/AU/SKIFT.component" dist/SKIFT-macOS-AU.zip
           ditto -c -k --keepParent "$out/Standalone/SKIFT.app" dist/SKIFT-macOS-Standalone.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: dist/*.zip
@@ -62,12 +62,12 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: SKIFT
 
       # CMakeLists.txt looks for JUCE in ../JUCE on Windows
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: juce-framework/JUCE
           ref: ${{ env.JUCE_TAG }}
@@ -87,7 +87,7 @@ jobs:
           Compress-Archive -Path "$out/VST3/SKIFT.vst3" -DestinationPath dist/SKIFT-Windows-VST3.zip
           Compress-Archive -Path "$out/Standalone/SKIFT.exe" -DestinationPath dist/SKIFT-Windows-Standalone.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: dist/*.zip
@@ -99,9 +99,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
