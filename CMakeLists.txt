@@ -83,6 +83,7 @@ target_sources(SKIFT PRIVATE
     Source/Data/AdsrData.cpp
     Source/Data/AdsrData.h
     Source/Data/AppPaths.h
+    Source/Data/ArpDivisions.h
     Source/Data/ArpSeqPresets.h
     Source/Data/BarMeter.h
     Source/Data/FxChain.cpp
