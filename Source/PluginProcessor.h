@@ -357,6 +357,11 @@ private:
     std::atomic<float> visualModWheel { 0.0f };
 
     juce::AudioProcessorValueTreeState::ParameterLayout createParams();
+    // processBlock's stages
+    struct HostTransport { double ppq = 0.0; bool playing = false; };
+    HostTransport readHostTransport();
+    void prepareMidiInput(juce::MidiBuffer& midiMessages, int numSamples);
+    void publishOutput(const juce::AudioBuffer<float>& buffer);
     void processMasterOutput(juce::AudioBuffer<float>& buffer, float panModOffset);
     void processArpeggiator(juce::MidiBuffer& midiMessages, int numSamples);
     void processChordGenerator(juce::MidiBuffer& midiMessages);
