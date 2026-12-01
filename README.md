@@ -85,10 +85,12 @@ cmake --build build-clap --target SKIFT_CLAP
 They are not copied into the system's plugin folders; copy them yourself to try them in a host.
 
 On macOS, if configuring fails with a `tapi` or "unknown architecture" error, point CMake at Xcode
-instead of the Command Line Tools:
+instead of the Command Line Tools, and set its SDK too (JUCE's helper tool `juceaide` is configured
+on its own and does not see `CMAKE_OSX_SYSROOT`). Then configure in an empty build folder:
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export SDKROOT=$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
 ```
 
 ## Checking the presets
