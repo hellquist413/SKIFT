@@ -1,7 +1,7 @@
 name: CI
 
 # Every pull request and every push to main: build SKIFT on macOS and Windows and run the checks in Tests/
-# (ctest) on macOS. Nothing is published; release.yml still builds the release files from a version tag.
+# (ctest) on both. Nothing is published; release.yml still builds the release files from a version tag.
 # A change that only touches text (docs, the site, Markdown, the licence or the issue forms) is not built:
 # it cannot change the plugin. When main requires these checks to pass, such changes need a check of their
 # own that reports success, or they will wait for checks that never run.
@@ -64,7 +64,10 @@ jobs:
           path: JUCE
 
       - name: Configure
-        run: cmake -S SKIFT -B build -A x64
+        run: cmake -S SKIFT -B build -A x64 -DSKIFT_BUILD_TESTS=ON
 
-      - name: Build VST3 and standalone
-        run: cmake --build build --config Release --target SKIFT_VST3 SKIFT_Standalone --parallel
+      - name: Build VST3, standalone and the checks
+        run: cmake --build build --config Release --target SKIFT_VST3 SKIFT_Standalone PresetCheck SeqClipCheck SeqTrace --parallel
+
+      - name: Run the checks
+        run: ctest --test-dir build -C Release --output-on-failure --parallel 4
