@@ -1,4 +1,5 @@
-// SkiftAudioProcessor implementation: parameter layout, factory presets, state, MIDI and audio processing.
+// SkiftAudioProcessor implementation: factory presets, state and audio processing. The parameters are in
+// PluginProcessorParameters.cpp, the chord generator, ARP and SEQ in PluginProcessorSequencers.cpp.
 
 #include <cstring>
 #include "PluginProcessor.h"

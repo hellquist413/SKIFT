@@ -127,7 +127,7 @@ How to publish a release that the check picks up is described in
 
 | Path | Contents |
 |---|---|
-| `Source/PluginProcessor.*`, `SynthVoice.*` | Parameters, presets, the audio engine and the voices |
+| `Source/PluginProcessor*`, `SynthVoice.*` | Presets and the audio engine; the parameters (`PluginProcessorParameters.cpp`), the chord generator, ARP and SEQ (`PluginProcessorSequencers.cpp`); the voices |
 | `Source/Data/` | Oscillators, filters, envelopes, LFOs, modulation matrix, FX chain, FX-SEQ engine |
 | `Source/UI/` | The editor's panels, the Studio Hardware look, settings, donate and update check |
 | `Source/Presets/` | The preset manager |
