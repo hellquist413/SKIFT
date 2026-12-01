@@ -57,7 +57,9 @@ SKIFT is free. If you use it and want to support its development, you can
 
 Requirements: CMake 3.22 or newer, a C++20 compiler (Xcode on macOS, Visual Studio with MSVC on
 Windows) and the JUCE framework (the releases use JUCE 9.0.6). By default CMake looks for JUCE in `/Applications/JUCE` on macOS and
-in `../JUCE` next to this folder on Windows; pass `-DJUCE_ROOT=<path>` to use another copy.
+in `../JUCE` next to this folder on Windows; pass `-DJUCE_ROOT=<path>` to use another copy. When there is
+no JUCE at that path, CMake downloads JUCE 9.0.6 the first time you configure, so a fresh clone builds
+with only CMake and a compiler installed.
 
 ```bash
 cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -90,6 +92,20 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 ```
 
 ## Checking the presets
+
+Configure with `-DSKIFT_BUILD_TESTS=ON` to build the checks in `Tests/` and run them with `ctest`.
+`PresetCheck` plays a note through every factory preset and fails on silence, non-finite output,
+clipping or a tail that never ends; `SeqClipCheck` covers the SEQ clip. Every pull request runs them on
+macOS (`.github/workflows/ci.yml`), along with a Windows build.
+
+```bash
+cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release -DSKIFT_BUILD_TESTS=ON
+cmake --build build-dev --target PresetCheck SeqClipCheck SeqTrace
+ctest --test-dir build-dev --output-on-failure --parallel 4
+```
+
+`SeqTrace` is not run by ctest: it writes a log of every note the sequencers play, to compare before
+and after a change to the sequencer (`Tests/run_seq_trace.sh`).
 
 `Tests/run_preset_check.sh` builds a small program against an existing build and plays a note through
 every factory preset. It fails on silence or on non-finite output. The presets are split over one

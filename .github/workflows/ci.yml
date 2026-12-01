@@ -1,0 +1,65 @@
+name: CI
+
+# Every pull request and every push to main: build SKIFT on macOS and Windows and run the checks in Tests/
+# (ctest) on macOS. Nothing is published; release.yml still builds the release files from a version tag.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUCE_TAG: "9.0.6"
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: SKIFT
+
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_TAG }}
+          path: JUCE
+
+      - name: Configure
+        run: >
+          cmake -S SKIFT -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DJUCE_ROOT="$GITHUB_WORKSPACE/JUCE"
+          -DSKIFT_BUILD_TESTS=ON
+
+      - name: Build VST3, AU, standalone and the checks
+        run: cmake --build build --target SKIFT_VST3 SKIFT_AU SKIFT_Standalone PresetCheck SeqClipCheck SeqTrace
+
+      - name: Run the checks
+        run: ctest --test-dir build --output-on-failure --parallel 4
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: SKIFT
+
+      - uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_TAG }}
+          path: JUCE
+
+      - name: Configure
+        run: cmake -S SKIFT -B build -A x64
+
+      - name: Build VST3 and standalone
+        run: cmake --build build --config Release --target SKIFT_VST3 SKIFT_Standalone --parallel
