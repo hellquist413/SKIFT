@@ -71,6 +71,7 @@ juce_add_plugin(SKIFT
 # We use target_sources to force these files into the build.
 target_sources(SKIFT PRIVATE
     Source/PluginProcessor.cpp
+    Source/PluginProcessorParameters.cpp
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
