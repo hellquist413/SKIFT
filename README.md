@@ -117,6 +117,11 @@ process per CPU core; a second argument sets the number of processes.
 Tests/run_preset_check.sh build-dev
 ```
 
+## Contributing
+
+Bug reports, presets, testing in your host, manual fixes and code are all welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Releases and updates
 
 SKIFT looks for a newer release of this repository once a day and offers a link to it in its header.

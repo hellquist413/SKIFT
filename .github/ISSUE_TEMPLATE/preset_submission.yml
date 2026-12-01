@@ -1,0 +1,45 @@
+name: Preset submission
+description: Share a preset you made, to be considered for the factory presets
+labels: ["preset"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Save your preset in SKIFT, then use REVEAL IN FINDER in the preset browser (the folder key in the header) to find its
+        `.synthpreset` file. Zip it and drag the zip into the box below.
+  - type: input
+    id: name
+    attributes:
+      label: Preset name
+      description: Start with its type, like the factory presets (AC, ARP, BS, DR, FX, KEY, LD, MIC, ODD, PAD, PLK, PNO, SEQ, TIV)
+      placeholder: "PAD Slow Glacier"
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The preset file
+      description: Drag the zipped .synthpreset here.
+    validations:
+      required: true
+  - type: textarea
+    id: howto
+    attributes:
+      label: How to play it
+      description: Which keys, the mod wheel, whether it needs PLAY or a held note, the tempo it was made at.
+  - type: input
+    id: version
+    attributes:
+      label: SKIFT version it was made with
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: checkboxes
+    id: licence
+    attributes:
+      label: Licence
+      options:
+        - label: I made this preset and agree that it is shipped with SKIFT under the AGPL-3.0.
+          required: true
+        - label: It uses no sample files of my own, only SKIFT's built-in sounds (a preset only stores a sample's path, so it would sound wrong on anyone else's computer).
+          required: true
