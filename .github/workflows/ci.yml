@@ -15,9 +15,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the older run; runs on main always finish, since each one only
+# builds the change it was started for
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   JUCE_TAG: "9.0.6"
@@ -50,7 +52,7 @@ jobs:
           esac
           # A manual run, a new branch or a history GitHub cannot compare is always built
           if [ -z "$range" ] || [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ] \
-             || ! changed="$(git diff --name-only "$range")"; then
+             || ! changed="$(git diff --name-only --no-renames "$range")"; then
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "$changed"
