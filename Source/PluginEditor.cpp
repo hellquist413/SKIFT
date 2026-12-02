@@ -1440,6 +1440,7 @@ SkiftAudioProcessorEditor::SkiftAudioProcessorEditor(SkiftAudioProcessor& p)
         audioProcessor.apvts.state.setProperty("uiEco", on, nullptr);
         scaledUi->repaint();
     };
+    settingsOverlay.onMultiCoreChanged = [] { SkiftAudioProcessor::applyMultiCoreSettingEverywhere(); };
     settingsOverlay.onZoomPresetSelected = [this](int percent) { applyZoomPercent(percent); };
     settingsOverlay.onClose = [this] { setSettingsVisible(false); };
     addChildComponent(settingsOverlay);

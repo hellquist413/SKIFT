@@ -409,6 +409,52 @@ void VoiceManagedSynthesiser::releaseActiveMonoNote(float velocity)
     activeMonoChannel = 1;
 }
 
+// MULTI-CORE VOICES: the sounding voices are computed side by side on the render pool, then added to the
+// output here one by one, in the same order as juce::Synthesiser::renderVoices, so the sum is identical to
+// rendering them in turn. Anything the split cannot take (one voice, a short stretch, a stretch longer than
+// a voice renders in one go, the pool stopped) renders in turn.
+void VoiceManagedSynthesiser::renderVoices(juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples)
+{
+    if (renderPool != nullptr && numSamples >= minParallelSamples)
+    {
+        int count = 0;
+        bool splittable = true;
+        for (auto* baseVoice : voices)
+        {
+            auto* voice = dynamic_cast<SynthVoice*>(baseVoice);
+            if (voice == nullptr || ! voice->isVoiceActive())
+                continue;
+            if (! voice->canRenderForMix(numSamples) || count >= (int) parallelVoices.size())
+            {
+                splittable = false;
+                break;
+            }
+            parallelVoices[(size_t) count++] = voice;
+        }
+
+        if (splittable && count >= 2)
+        {
+            parallelChannels = outputAudio.getNumChannels();
+            parallelStart = startSample;
+            parallelSamples = numSamples;
+            if (renderPool->run(count, &renderVoiceTask, this))
+            {
+                for (int index = 0; index < count; ++index)
+                    parallelVoices[(size_t) index]->mixRendered(outputAudio, startSample);
+                return;
+            }
+        }
+    }
+
+    juce::Synthesiser::renderVoices(outputAudio, startSample, numSamples);
+}
+
+void VoiceManagedSynthesiser::renderVoiceTask(void* synthesiser, int taskIndex)
+{
+    auto& self = *static_cast<VoiceManagedSynthesiser*>(synthesiser);
+    self.parallelVoices[(size_t) taskIndex]->renderForMix(self.parallelChannels, self.parallelStart, self.parallelSamples);
+}
+
 //==============================================================================
 SkiftAudioProcessor::SkiftAudioProcessor()
 #ifndef JucePlugin_PreferredChannelConfigurations
@@ -436,6 +482,12 @@ SkiftAudioProcessor::SkiftAudioProcessor()
         synth.addVoice(new SynthVoice(apvts));
 
     synth.setNoteStealingEnabled(true);
+    synth.setRenderPool(&voiceRenderPool);
+    VoiceRenderPool::loadSettingOnce();
+    {
+        const juce::ScopedLock sl(liveProcessorsLock());
+        liveProcessors().add(this);
+    }
     synth.setMinimumRenderingSubdivisionSize(1, true);
 
     // Initialize a bass-focused default patch.
@@ -5052,7 +5104,55 @@ SkiftAudioProcessor::SkiftAudioProcessor()
 
 SkiftAudioProcessor::~SkiftAudioProcessor()
 {
+    {
+        const juce::ScopedLock sl(liveProcessorsLock());
+        liveProcessors().removeFirstMatchingValue(this);
+    }
+    voiceRenderPool.stop();
     SampleBank::registerCustomSamples(&apvts, nullptr);
+}
+
+//==============================================================================
+// MULTI-CORE VOICES
+juce::CriticalSection& SkiftAudioProcessor::liveProcessorsLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
+
+juce::Array<SkiftAudioProcessor*>& SkiftAudioProcessor::liveProcessors()
+{
+    static juce::Array<SkiftAudioProcessor*> processors;
+    return processors;
+}
+
+void SkiftAudioProcessor::applyMultiCoreSettingEverywhere()
+{
+    const juce::ScopedLock sl(liveProcessorsLock());
+    for (auto* processor : liveProcessors())
+        processor->applyMultiCoreSetting();
+}
+
+// Workers only while the setting is on and the host has prepared playback. Each start uses the current
+// block size and sample rate, which macOS takes as the workers' time budget.
+void SkiftAudioProcessor::applyMultiCoreSetting()
+{
+    const juce::ScopedLock sl(multiCoreLock);
+    const int workers = VoiceRenderPool::defaultWorkerCount(VoiceManagedSynthesiser::maxVoices);
+    if (multiCorePrepared && workers > 0 && VoiceRenderPool::wanted().load(std::memory_order_relaxed))
+    {
+        if (! voiceRenderPool.isRunning())
+            voiceRenderPool.start(workers, multiCoreBlockSize, multiCoreSampleRate);
+    }
+    else
+    {
+        voiceRenderPool.stop();
+    }
+}
+
+void SkiftAudioProcessor::audioWorkgroupContextChanged(const juce::AudioWorkgroup& workgroup)
+{
+    voiceRenderPool.setWorkgroup(workgroup);
 }
 
 //==============================================================================
@@ -5151,12 +5251,26 @@ void SkiftAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
             voice->prepareToPlay(sampleRate, samplesPerBlock, getTotalNumOutputChannels());
         }
     }
+
+    {
+        const juce::ScopedLock sl(multiCoreLock);
+        voiceRenderPool.stop();   // restarted below with this block size and rate
+        multiCorePrepared = true;
+        multiCoreSampleRate = sampleRate;
+        multiCoreBlockSize = samplesPerBlock;
+    }
+    applyMultiCoreSetting();
     // Use this method as the place to do any pre-playback
     // initialisation that you need..
 }
 
 void SkiftAudioProcessor::releaseResources()
 {
+    {
+        const juce::ScopedLock sl(multiCoreLock);
+        multiCorePrepared = false;
+        voiceRenderPool.stop();
+    }
     synth.resetPerformanceState();
     keyboardState.reset();
     resetArpeggiator();

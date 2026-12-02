@@ -76,6 +76,12 @@ inline juce::File productDirectory()
     return baseDirectory().getChildFile(productName);
 }
 
+// The preferences every SKIFT window shares (theme, zoom, ECO, MULTI-CORE VOICES, ...)
+inline juce::File uiSettingsFile()
+{
+    return productDirectory().getChildFile("ui_settings.xml");
+}
+
 // Tags written into SKIFT's files, and the ones builds under the working name wrote
 inline juce::String presetRootTag()        { return juce::String(productName).toUpperCase() + "_PRESET"; }
 inline juce::String legacyPresetRootTag()  { return juce::String(legacyName).toUpperCase() + "_PRESET"; }

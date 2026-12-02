@@ -16,6 +16,7 @@
 #include "Data/SeqClip.h"
 #include "Data/ParameterHistory.h"
 #include "Data/WaveformCapture.h"
+#include "Data/VoiceRenderPool.h"
 #include "Presets/PresetManager.h"
 #include "SynthSound.h"
 #include "SynthVoice.h"
@@ -45,9 +46,13 @@ public:
     void resetPerformanceState() noexcept;
     void noteOn(int midiChannel, int midiNoteNumber, float velocity) override;
 
+    // The pool renderVoices spreads the voices over while it runs (MULTI-CORE VOICES); null renders in turn
+    void setRenderPool(VoiceRenderPool* pool) noexcept { renderPool = pool; }
+
 protected:
     void handleMidiEvent(const juce::MidiMessage& message) override;
     void handleSustainPedal(int channel, bool isDown) override;
+    void renderVoices(juce::AudioBuffer<float>& outputAudio, int startSample, int numSamples) override;
 
 private:
     struct HeldNote
@@ -79,6 +84,15 @@ private:
     void startSelectedMonoNote(const SelectedNote& selected, SynthVoice::StartBehaviour behaviour);
     void releaseActiveMonoNote(float velocity);
     void updateVoiceAllocation() noexcept;
+    static void renderVoiceTask(void* synthesiser, int taskIndex);
+
+    // Below this many samples (a stretch between two MIDI events) waking the workers costs more than it saves
+    static constexpr int minParallelSamples = 32;
+    VoiceRenderPool* renderPool { nullptr };
+    std::array<SynthVoice*, maxVoices> parallelVoices {};
+    int parallelChannels { 0 };
+    int parallelStart { 0 };
+    int parallelSamples { 0 };
 
     std::array<HeldNote, 16 * 128> heldNotes {};
     std::array<bool, 16> sustainDown {};
@@ -140,6 +154,13 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     PresetManager& getPresetManager() noexcept { return presetManager; }
+
+    // MULTI-CORE VOICES: starts or stops the voice threads of every open SKIFT to follow
+    // VoiceRenderPool::wanted(). Message thread.
+    static void applyMultiCoreSettingEverywhere();
+    void audioWorkgroupContextChanged(const juce::AudioWorkgroup& workgroup) override;
+    bool isRenderingOnSeveralCores() const noexcept { return voiceRenderPool.isRunning(); }
+    const VoiceRenderPool& getVoiceRenderPool() const noexcept { return voiceRenderPool; }
     // FX-Sequencer row / tab / loop locks (bit layout: GlitchStepEngine::isParamLocked). Editor session state,
     // not parameters: saved with the plugin state, never changed by loading a preset.
     uint32_t getFxSeqLocks() const noexcept { return fxSeqLocks.load(std::memory_order_relaxed); }
@@ -306,6 +327,15 @@ private:
 
     PresetManager presetManager;
     uint64_t lastPresetStateCounter { 0 };
+    // Declared before the synth, which renders with it, so it is destroyed after it
+    VoiceRenderPool voiceRenderPool;
+    juce::CriticalSection multiCoreLock;   // the prepared state below, and starting or stopping the pool
+    bool multiCorePrepared { false };
+    double multiCoreSampleRate { 0.0 };
+    int multiCoreBlockSize { 0 };
+    void applyMultiCoreSetting();
+    static juce::CriticalSection& liveProcessorsLock();
+    static juce::Array<SkiftAudioProcessor*>& liveProcessors();   // every SkiftAudioProcessor alive
     VoiceManagedSynthesiser synth;
     GlitchStepEngine glitchStep;
     juce::AudioBuffer<float> sequencerLayer;   // the FX-Sequencer's own copy in the parallel routing

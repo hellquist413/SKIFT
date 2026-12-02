@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "HardwareSkin.h"
 #include "../Data/AppPaths.h"
+#include "../Data/VoiceRenderPool.h"
 #include "UiFrameRate.h"
 #include <array>
 #include <cmath>
@@ -276,7 +277,7 @@ inline const ThemeDescriptor& getThemeDescriptor(ThemeId id) noexcept
 
 inline juce::File settingsFile()
 {
-    return AppPaths::productDirectory().getChildFile("ui_settings.xml");
+    return AppPaths::uiSettingsFile();
 }
 
 inline void applyTheme(ThemeId id, bool resetStyleDefaults = false) noexcept
@@ -345,6 +346,7 @@ inline void savePreferences()
     xml.setAttribute("showTooltips", showTooltips ? 1 : 0);
     xml.setAttribute("checkForUpdates", checkForUpdates ? 1 : 0);
     xml.setAttribute("ecoMode", UiFrameRate::eco.load(std::memory_order_relaxed) ? 1 : 0);
+    xml.setAttribute("multiCoreVoices", VoiceRenderPool::wanted().load(std::memory_order_relaxed) ? 1 : 0);
     xml.setAttribute("ambientMode", ambientMode ? 1 : 0);
     xml.setAttribute("uiZoomPercent", uiZoomPercent);
     xml.writeTo(file);

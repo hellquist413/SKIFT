@@ -41,6 +41,13 @@ SettingsComponent::SettingsComponent()
                    if (onEcoChanged != nullptr)
                        onEcoChanged(on);
                });
+    initToggle(multiCoreToggle, "Render the voices on several CPU cores. Helps a heavy patch in a host that runs each plugin on one core; a host that already spreads plugins over the cores may do better with it off.",
+               [this](bool on)
+               {
+                   VoiceRenderPool::wanted().store(on, std::memory_order_relaxed);
+                   if (onMultiCoreChanged != nullptr)
+                       onMultiCoreChanged();
+               });
     initToggle(tooltipsToggle, "Show hover tooltips on knobs, buttons, and sequencer lanes.",
                [](bool on) { SynthUi::showTooltips = on; });
     initToggle(updatesToggle, "Look for a newer SKIFT release on GitHub once a day. Sends nothing about you; takes effect the next time SKIFT starts.",
@@ -93,6 +100,7 @@ void SettingsComponent::syncFromState()
 {
     headerStyleToggle.setToggleState(SynthUi::hardwareHeaderStyle, juce::dontSendNotification);
     ecoToggle.setToggleState(UiFrameRate::eco.load(std::memory_order_relaxed), juce::dontSendNotification);
+    multiCoreToggle.setToggleState(VoiceRenderPool::wanted().load(std::memory_order_relaxed), juce::dontSendNotification);
     tooltipsToggle.setToggleState(SynthUi::showTooltips, juce::dontSendNotification);
     updatesToggle.setToggleState(SynthUi::checkForUpdates, juce::dontSendNotification);
     christmasToggle.setToggleState(SynthUi::shownTheme() == SynthUi::ThemeId::christmas, juce::dontSendNotification);
@@ -119,6 +127,7 @@ void SettingsComponent::applyTheme()
     styleBtn(zoom150Button, SynthUi::accent);
     styleBtn(headerStyleToggle, SynthUi::azure);
     styleBtn(ecoToggle, SynthUi::emerald);
+    styleBtn(multiCoreToggle, SynthUi::amber);
     styleBtn(tooltipsToggle, SynthUi::violet);
     styleBtn(updatesToggle, SynthUi::accent);
     styleBtn(christmasToggle, SynthUi::coral);
@@ -245,8 +254,8 @@ void SettingsComponent::resized()
     body.removeFromTop(26); // Space for "HARDWARE STYLE & PERFORMANCE" label
     optionsBounds = body.removeFromTop(30);
     auto optRow = optionsBounds;
-    std::array<juce::TextButton*, 5> toggles {
-        &headerStyleToggle, &ecoToggle, &tooltipsToggle, &updatesToggle, &christmasToggle
+    std::array<juce::TextButton*, 6> toggles {
+        &headerStyleToggle, &ecoToggle, &multiCoreToggle, &tooltipsToggle, &updatesToggle, &christmasToggle
     };
     const int btnW = (optRow.getWidth() - btnGap * ((int) toggles.size() - 1)) / (int) toggles.size();
     for (int i = 0; i < (int) toggles.size(); ++i)

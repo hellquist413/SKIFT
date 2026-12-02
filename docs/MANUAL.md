@@ -549,6 +549,11 @@ can, for example, audition bass presets through the same FX-SEQ pattern.
 - **Window zoom**: 50 %, 75 %, 100 %, 125 % or 150 %.
 - **HARDWARE HEADERS**: high-contrast section headers.
 - **ECO MODE (20 FPS)**: lower animation rate and paused scopes, to save processor time. ECO also turns off the AMBIENT light, which comes back when ECO is off. The theme stays as it is.
+- **MULTI-CORE**: render the voices on several processor cores instead of one, so a heavy patch with
+  many notes fits within what the host allows a plugin. The sound stays exactly the same. Off by
+  default: a host that already spreads its plugins over the cores, or a project with many SKIFTs, may
+  run better with it off, so try it when one SKIFT runs out of processor time. It applies to every
+  open SKIFT.
 - **TOOLTIPS**: hover help.
 - **UPDATE CHECK**: look for a newer SKIFT once a day (takes effect at the next start).
 - **CHRISTMAS**: a seasonal theme. It comes on by itself from 1 December to 15 January. Turn it off and it stays off until that season ends; next December it comes back. Turned on outside the season, it stays on until you turn it off. The hardware looks like Studio Hardware weathered outdoors: its colours go half way to warm slate, verdigris and rust, with moss in the gaps between the modules and a little snow on their top edges. A string of lamps weaves in and out round the window, and now and then a bulb blinks. Sprigs of spruce hang in at the corners and down the sides, and three gingerbread men sit on module edges. Nothing covers a control. Drag a gingerbread man to carry him: let go over a module's top edge and he sits on it, anywhere else he stands. Put him down on the sequencer's grid (or the graph the tab shows) and he plays the opening of Jingle Bells.

@@ -105,12 +105,13 @@ export SDKROOT=$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sd
 Configure with `-DSKIFT_BUILD_TESTS=ON` to build the checks in `Tests/` and run them with `ctest`.
 `PresetCheck` plays a note through every factory preset and fails on silence, non-finite output,
 clipping or a tail that never ends; `SeqClipCheck` covers the SEQ clip; `SessionCheck` feeds SKIFT
-damaged sessions and preset files and fails if one crashes it or makes its output non-finite. Every
+damaged sessions and preset files and fails if one crashes it or makes its output non-finite;
+`MultiCoreCheck` fails if the MULTI-CORE setting changes a single sample of any preset. Every
 pull request runs them on macOS, Windows and Linux (`.github/workflows/ci.yml`).
 
 ```bash
 cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release -DSKIFT_BUILD_TESTS=ON
-cmake --build build-dev --target PresetCheck SeqClipCheck SessionCheck SeqTrace
+cmake --build build-dev --target PresetCheck SeqClipCheck SessionCheck MultiCoreCheck SeqTrace
 ctest --test-dir build-dev --output-on-failure --parallel 4
 ```
 
@@ -144,7 +145,7 @@ How to publish a release that the check picks up is described in
 | `Source/Data/` | Oscillators, filters, envelopes, LFOs, modulation matrix, FX chain, FX-SEQ engine |
 | `Source/UI/` | The editor's panels, the Studio Hardware look, settings, donate and update check |
 | `Source/Presets/` | The preset manager |
-| `Tests/` | The preset check, the SEQ clip check, the session check, the SEQ trace and the whitespace check |
+| `Tests/` | The preset check, the SEQ clip check, the session check, the multi-core check, the SEQ trace and the whitespace check |
 | `docs/` | The manual, the release procedure, each version's release notes and the [design decisions](docs/DECISIONS.md) |
 | `site/` | The release page at skift.hellquist.org |
 
