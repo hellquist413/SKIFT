@@ -57,6 +57,14 @@ public:
     void prepareToPlay(double sampleRate, int samplesPerBlock, int outputChannels);
     void renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override;
 
+    // Multi-core rendering (VoiceManagedSynthesiser::renderVoices) splits renderNextBlock in two: renderForMix
+    // computes the voice on any thread without touching the output, and mixRendered then adds it on the audio
+    // thread, voice by voice in the usual order, so the sum is the same, bit for bit, as rendering in turn.
+    // renderForMix takes one chunk only: canRenderForMix says whether the voice can take this many samples.
+    bool canRenderForMix(int numSamples) const noexcept { return isPrepared && numSamples <= preparedBlockSize; }
+    void renderForMix(int numChannels, int startSample, int numSamples);
+    void mixRendered(juce::AudioBuffer<float>& outputBuffer, int startSample) const;
+
     // parameter updates
     // Envelope slots: amp, filter 1, mod 1, mod 2, mod 3, filter 2
     enum EnvelopeSlot { ampEnv = 0, filterEnv, modEnv1, modEnv2, modEnv3, filterEnv2, numEnvelopes };
@@ -152,6 +160,7 @@ private:
     void setPitchWheelPosition(int newPitchWheelValue) noexcept;
     float getPitchBendSemitones() const;
     void renderPreparedBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples);
+    void computePreparedBlock(int numChannels, int startSample, int numSamples);
     void updateOscillatorFrequencies(float baseFrequencyHz, float pitchModSemitones);
     float getStepLfoValue(float rateHz,
                           LfoData::TriggerMode mode,
@@ -230,6 +239,9 @@ private:
     juce::AudioBuffer<float> modulationBuffer;
     static constexpr int modulationBufferChannelCount = 48;
     int preparedBlockSize { 0 };
+    // What computePreparedBlock left in synthBuffer for mixRendered: its length and the gain of each channel
+    int pendingMixSamples { 0 };
+    std::array<float, 2> pendingMixGains {};
     bool isPrepared { false };
 
     bool osc1Enabled { true };

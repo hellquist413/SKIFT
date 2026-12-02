@@ -18,8 +18,8 @@ says why.
 - **Every pull request that changes code or the build is built and checked by CI**
   (`.github/workflows/ci.yml`). macOS builds VST3, AU and the standalone app, Windows and Linux build
   VST3 and the standalone app, and all three run the checks with `ctest`: `PresetCheck` plays every factory preset,
-  split in four parts, `SeqClipCheck` covers the SEQ clip, and `SessionCheck` feeds damaged sessions
-  and preset files. Before this, only one Mac could run the checks, so a pull request could not show
+  split in four parts, `SeqClipCheck` covers the SEQ clip, `SessionCheck` feeds damaged sessions
+  and preset files, and `MultiCoreCheck` checks that MULTI-CORE sounds the same. Before this, only one Mac could run the checks, so a pull request could not show
   that it broke nothing. Linux has no release yet; building it on every pull request keeps the code
   portable, so a Linux release stays a packaging step rather than a port.
 - **Whitespace is checked, the layout of the code is not.** CI fails a change with tabs, trailing
@@ -75,6 +75,17 @@ much slack they give.
   freed on the message thread once the audio thread has let go. Custom sample buffers are swapped the
   same way: the oscillator takes the sample once per block, and replaced buffers are freed on the
   message thread.
+- **Several cores render the voices only when the user asks, and never change the sound.** With
+  MULTI-CORE on, the sounding voices are computed side by side on a few worker threads and the audio
+  thread, then added to the output one by one in the usual order, so the result is the same, bit for
+  bit, as rendering them in turn (`MultiCoreCheck`). The audio thread never sleeps or locks for it:
+  it hands the voices over through atomics, wakes the workers with a semaphore, takes voices itself
+  and waits only for those a worker is already rendering. That wait lasts as long as the system lets
+  the worker run: the workers are real-time threads and join the host's audio workgroup on macOS, but
+  where a system will not give them real-time priority they run at the highest normal one. Each SKIFT
+  starts its own workers, one fewer than the physical cores. So it is off by default, for the user to
+  try when one heavy SKIFT runs out of time, since hosts that spread plugins over the cores, or many
+  SKIFTs at once, can do better without the extra threads (issue #6).
 - **Effects accept any block size.** Chorus, phaser and flanger split a host block that is longer than
   the size they were prepared for, instead of trusting the host's announced maximum.
 - **Each plugin instance owns its own sample files**, so two instances in one project never swap

@@ -532,8 +532,31 @@ void SynthVoice::renderPreparedBlock(juce::AudioBuffer<float>& outputBuffer,
                                      int startSample,
                                      int numSamples)
 {
-    const int numChannels = outputBuffer.getNumChannels();
+    computePreparedBlock(outputBuffer.getNumChannels(), startSample, numSamples);
+    mixRendered(outputBuffer, startSample);
+}
 
+void SynthVoice::renderForMix(int numChannels, int startSample, int numSamples)
+{
+    pendingMixSamples = 0;
+    if (isVoiceActive() && canRenderForMix(numSamples))
+        computePreparedBlock(numChannels, startSample, numSamples);
+}
+
+void SynthVoice::mixRendered(juce::AudioBuffer<float>& outputBuffer, int startSample) const
+{
+    if (pendingMixSamples <= 0)
+        return;
+    const int numChannels = juce::jmin(outputBuffer.getNumChannels(), synthBuffer.getNumChannels(),
+                                       (int) pendingMixGains.size());
+    for (int ch = 0; ch < numChannels; ++ch)
+        outputBuffer.addFrom(ch, startSample, synthBuffer, ch, 0, pendingMixSamples, pendingMixGains[(size_t) ch]);
+}
+
+// The voice's sound for one chunk, left in synthBuffer with the gains mixRendered adds it with
+void SynthVoice::computePreparedBlock(int numChannels, int startSample, int numSamples)
+{
+    pendingMixSamples = 0;
     updateParameterOverrides();
 
     // Filter 1 independent parameters
@@ -1354,12 +1377,13 @@ void SynthVoice::renderPreparedBlock(juce::AudioBuffer<float>& outputBuffer,
     // Unison stack: each voice has its own place in the stereo field, and the stack is level-matched
     const float unisonGain = 1.0f / std::sqrt((float) unisonCount);
     const float unisonPan = unisonSpread * juce::jlimit(0.0f, 1.0f, getParameterValue("VOICE_UNISON_WIDTH", 0.7f));
-    for (int ch = 0; ch < numChannels; ++ch)
+    for (int ch = 0; ch < juce::jmin(numChannels, (int) pendingMixGains.size()); ++ch)
     {
         const float panGain = numChannels < 2 ? 1.0f
                             : (ch == 0 ? 1.0f - juce::jmax(0.0f, unisonPan) : 1.0f + juce::jmin(0.0f, unisonPan));
-        outputBuffer.addFrom(ch, startSample, synthBuffer, ch, 0, numSamples, unisonGain * panGain);
+        pendingMixGains[(size_t) ch] = unisonGain * panGain;
     }
+    pendingMixSamples = numSamples;
 
     if (! ampEnvelope.isActive())
         clearCurrentNote();

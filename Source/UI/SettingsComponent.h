@@ -15,6 +15,7 @@ public:
 
     std::function<void()> onThemeOrStyleChanged;
     std::function<void(bool)> onEcoChanged;
+    std::function<void()> onMultiCoreChanged;
     std::function<void(int)> onZoomPresetSelected;
     std::function<void()> onClose;
 
@@ -43,6 +44,7 @@ private:
     juce::TextButton zoom150Button     { "150%" };
     juce::TextButton headerStyleToggle { "HARDWARE HEADERS" };
     juce::TextButton ecoToggle         { "ECO MODE (20 FPS)" };
+    juce::TextButton multiCoreToggle   { "MULTI-CORE" };
     juce::TextButton tooltipsToggle    { "TOOLTIPS" };
     juce::TextButton updatesToggle     { "UPDATE CHECK" };
     juce::TextButton christmasToggle   { "CHRISTMAS" };

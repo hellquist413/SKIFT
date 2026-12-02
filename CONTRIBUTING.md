@@ -31,7 +31,7 @@ the checks, on macOS (the commands use [Ninja](https://ninja-build.org), `brew i
 
 ```bash
 cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release -DSKIFT_BUILD_TESTS=ON
-cmake --build build-dev --target SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck SeqTrace
+cmake --build build-dev --target SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck MultiCoreCheck SeqTrace
 ctest --test-dir build-dev --output-on-failure --parallel 4
 ```
 
@@ -41,7 +41,7 @@ On Windows, with Visual Studio's generator as CI uses it:
 
 ```bash
 cmake -S . -B build-dev -A x64 -DSKIFT_BUILD_TESTS=ON
-cmake --build build-dev --config Release --target SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck SeqTrace --parallel
+cmake --build build-dev --config Release --target SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck MultiCoreCheck SeqTrace --parallel
 ctest --test-dir build-dev -C Release --output-on-failure --parallel 4
 ```
 
