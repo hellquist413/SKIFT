@@ -71,6 +71,8 @@ juce_add_plugin(SKIFT
 # We use target_sources to force these files into the build.
 target_sources(SKIFT PRIVATE
     Source/PluginProcessor.cpp
+    Source/PluginProcessorParameters.cpp
+    Source/PluginProcessorSequencers.cpp
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
@@ -83,6 +85,7 @@ target_sources(SKIFT PRIVATE
     Source/Data/AdsrData.cpp
     Source/Data/AdsrData.h
     Source/Data/AppPaths.h
+    Source/Data/ArpDivisions.h
     Source/Data/ArpSeqPresets.h
     Source/Data/BarMeter.h
     Source/Data/FxChain.cpp
