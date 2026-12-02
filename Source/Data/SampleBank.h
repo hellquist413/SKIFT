@@ -190,7 +190,9 @@ public:
         // Cap custom sample length at 12 seconds to keep memory bounded and responsive
         const double fileRate = reader->sampleRate > 1000.0 ? reader->sampleRate : 44100.0;
         const int maxSamples = juce::jmax(1, (int) (juce::jmin(fileRate, 384000.0) * 12.0));
-        const int numSamples = (int) juce::jmin<juce::int64>(reader->lengthInSamples, maxSamples);
+        // Both arguments as juce::int64, without naming the type in jmin<>: on Linux that also instantiates
+        // juce_dsp's SIMD jmin for long long, which does not exist there, and the build fails
+        const int numSamples = (int) juce::jmin(reader->lengthInSamples, (juce::int64) maxSamples);
         const int numCh = juce::jlimit(1, 2, (int) reader->numChannels);
 
         juce::AudioBuffer<float> tmp(numCh, numSamples);
