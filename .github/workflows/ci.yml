@@ -3,8 +3,9 @@ name: CI
 # Every pull request and every push to main: build SKIFT on macOS, Windows and Linux and run the checks in
 # Tests/ (ctest) on all three. Releases are not built for Linux; the job keeps the code building there. Nothing is published; release.yml still builds the release files from a version tag.
 # A change that only touches text (docs, the site, Markdown, the licence or the issue forms) is not built:
-# it cannot change the plugin. The "CI result" job always reports, built or not, so it is the one check
-# main can require.
+# it cannot change the plugin. Every change, text included, is checked for tabs, trailing spaces, CRLF
+# line endings and a missing final newline (Tests/check_whitespace.sh). The "CI result" job always
+# reports, built or not, so it is the one check main can require.
 
 on:
   pull_request:
@@ -62,6 +63,15 @@ jobs:
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
+
+  whitespace:
+    name: Whitespace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check tabs, trailing spaces, line endings and final newlines
+        run: sh Tests/check_whitespace.sh
 
   macos:
     needs: changes
@@ -151,7 +161,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, macos, windows, linux]
+    needs: [changes, whitespace, macos, windows, linux]
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every job passed or was skipped

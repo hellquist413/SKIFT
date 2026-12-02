@@ -22,6 +22,11 @@ says why.
   and preset files. Before this, only one Mac could run the checks, so a pull request could not show
   that it broke nothing. Linux has no release yet; building it on every pull request keeps the code
   portable, so a Linux release stays a packaging step rather than a port.
+- **Whitespace is checked, the layout of the code is not.** CI fails a change with tabs, trailing
+  spaces, CRLF line endings or a file without a final newline (`Tests/check_whitespace.sh`, with the
+  rules in `.editorconfig`), text included. A code formatter (clang-format) was tried and not chosen: set
+  as close to SKIFT's style as it goes, it still rewrote about 11,000 of 61,000 lines, most of them hand
+  layout worth keeping, such as preset tables, aligned columns and short related calls on one line.
 - **Changes that only touch text are not built**: docs, the site, Markdown files, the licence and the
   issue forms cannot change the plugin, so CI skips the builds instead of making them wait about 15
   minutes. The `CI result` job reports on every pull request either way, so it is the one check `main`
