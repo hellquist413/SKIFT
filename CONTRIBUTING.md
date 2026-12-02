@@ -53,7 +53,9 @@ The app then lands in `build-dev/SKIFT_artefacts/Release/Standalone/` too, or in
 1. Fork the repository and branch from `main`.
 2. Keep one change per pull request; small ones get reviewed sooner.
 3. Follow the style around you: four spaces, braces on their own line, and comments that say why,
-   not what.
+   not what. [.editorconfig](.editorconfig) sets the whitespace for most editors; no tabs, trailing
+   spaces or CRLF line endings, and a newline at the end of each file. `Tests/check_whitespace.sh`
+   checks the files you have staged, as CI does.
 4. Make sure the CI checks pass: macOS, Windows and Linux all build SKIFT and run the checks, and `CI result`
    must pass before a pull request can be merged.
 5. Fill in the pull request template: what changed, why, and how you tested it in a host.

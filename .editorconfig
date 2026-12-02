@@ -1,0 +1,15 @@
+# Whitespace rules for every file in the repository. Tests/check_whitespace.sh checks the
+# first four in CI; most editors apply all of them on save.
+root = true
+
+[*]
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+
+[{*.cpp,*.h,*.mm,*.cmake,CMakeLists.txt,*.sh}]
+indent_size = 4
+
+[*.{yml,yaml}]
+indent_size = 2

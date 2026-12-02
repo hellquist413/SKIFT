@@ -144,7 +144,7 @@ How to publish a release that the check picks up is described in
 | `Source/Data/` | Oscillators, filters, envelopes, LFOs, modulation matrix, FX chain, FX-SEQ engine |
 | `Source/UI/` | The editor's panels, the Studio Hardware look, settings, donate and update check |
 | `Source/Presets/` | The preset manager |
-| `Tests/` | The preset check, the SEQ clip check and the SEQ trace |
+| `Tests/` | The preset check, the SEQ clip check, the session check, the SEQ trace and the whitespace check |
 | `docs/` | The manual, the release procedure, each version's release notes and the [design decisions](docs/DECISIONS.md) |
 | `site/` | The release page at skift.hellquist.org |
 
