@@ -5187,26 +5187,19 @@ bool SkiftAudioProcessor::isBusesLayoutSupported(const BusesLayout &layouts) con
 }
 #endif
 
-void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
+// processBlock, MIDI in: the host's tempo, position, play state and meter
+SkiftAudioProcessor::HostTransport SkiftAudioProcessor::readHostTransport()
 {
-    juce::ScopedNoDenormals noDenormals;
-    auto totalNumInputChannels = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
-
-    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
-        buffer.clear(i, 0, buffer.getNumSamples());
-
-    double hostPpq = 0.0;
-    bool hostPlaying = false;
+    HostTransport transport;
 
     if (auto* playHead = getPlayHead())
         if (const auto position = playHead->getPosition(); position)
         {
-            hostPlaying = position->getIsPlaying();
+            transport.playing = position->getIsPlaying();
             if (const auto bpm = position->getBpm(); bpm && *bpm > 0.0)
                 lastKnownArpBpm = *bpm;
             if (const auto ppq = position->getPpqPosition(); ppq && std::isfinite(*ppq))
-                hostPpq = *ppq;
+                transport.ppq = *ppq;
             if (const auto signature = position->getTimeSignature();
                 signature && signature->numerator > 0 && signature->denominator > 0)
             {
@@ -5219,6 +5212,13 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
                 hostLastBarStartPpq = *barStart;
         }
 
+    return transport;
+}
+
+// processBlock, MIDI in: sets up the voices, adds the on-screen wheels' moves and runs the ARP and the chord
+// generator, so the MIDI that leaves is what the voices play
+void SkiftAudioProcessor::prepareMidiInput(juce::MidiBuffer& midiMessages, int numSamples)
+{
     const bool chordEnabled = parameterCache.get("CHORD_ENABLE", 0.0f) >= 0.5f;
     const int voiceModeParam = (int) parameterCache.find("VOICE_MODE")->load();
     const int voiceCountParam = (int) parameterCache.find("VOICE_COUNT")->load();
@@ -5245,9 +5245,41 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
                                  std::memory_order_relaxed);
     }
 
-    keyboardState.processNextMidiBuffer(midiMessages, 0, buffer.getNumSamples(), true);
-    processArpeggiator(midiMessages, buffer.getNumSamples());
+    keyboardState.processNextMidiBuffer(midiMessages, 0, numSamples, true);
+    processArpeggiator(midiMessages, numSamples);
     processChordGenerator(midiMessages);
+}
+
+// processBlock, output: the level meters and the waveform view
+void SkiftAudioProcessor::publishOutput(const juce::AudioBuffer<float>& buffer)
+{
+    float finalPeakL = 0.0f;
+    float finalPeakR = 0.0f;
+    const int outCh = buffer.getNumChannels();
+    const int outN = buffer.getNumSamples();
+    if (outCh >= 1)
+        finalPeakL = buffer.getMagnitude(0, 0, outN);
+    finalPeakR = outCh >= 2 ? buffer.getMagnitude(1, 0, outN) : finalPeakL;
+    outputMeterL.store(finalPeakL);
+    outputMeterR.store(finalPeakR);
+
+    waveformCapture.pushAudioBlock(buffer);
+}
+
+void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
+{
+    juce::ScopedNoDenormals noDenormals;
+    auto totalNumInputChannels = getTotalNumInputChannels();
+    auto totalNumOutputChannels = getTotalNumOutputChannels();
+
+    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
+        buffer.clear(i, 0, buffer.getNumSamples());
+
+    // MIDI in: the host's transport, the voice setup, and the MIDI the voices will play
+    const auto transport = readHostTransport();
+    const double hostPpq = transport.ppq;
+    const bool hostPlaying = transport.playing;
+    prepareMidiInput(midiMessages, buffer.getNumSamples());
 
     // 1. Load Enable States
     // Note: We use the safe '?' operator check on the FM parameters below, but assume these core parameters exist.
@@ -6441,17 +6473,7 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
     processMasterOutput(buffer, avgGlobalMod.masterPan);
     fxChains[0].processMasterLimiter(buffer, fxParams.limiterEnable);
 
-    float finalPeakL = 0.0f;
-    float finalPeakR = 0.0f;
-    const int outCh = buffer.getNumChannels();
-    const int outN = buffer.getNumSamples();
-    if (outCh >= 1)
-        finalPeakL = buffer.getMagnitude(0, 0, outN);
-    finalPeakR = outCh >= 2 ? buffer.getMagnitude(1, 0, outN) : finalPeakL;
-    outputMeterL.store(finalPeakL);
-    outputMeterR.store(finalPeakR);
-
-    waveformCapture.pushAudioBlock(buffer);
+    publishOutput(buffer);
 }
 
 void SkiftAudioProcessor::setWaveformCaptureEnabled(bool shouldCapture) noexcept
