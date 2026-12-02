@@ -279,7 +279,7 @@ public:
     SampleBank::CustomSamples customSamples;   // this instance's custom files (SampleBank.h)
     ParameterLookupCache parameterCache { apvts };   // id -> value without the string search; see the class
     juce::MidiKeyboardState keyboardState;
-    
+
 
 private:
     struct ArpNoteState
