@@ -14,7 +14,7 @@ body:
     attributes:
       label: How could it work?
   - type: textarea
-    id: elsewhere
+    id: today
     attributes:
-      label: Have you seen it elsewhere?
-      description: Another synth or plugin that does something similar, if any.
+      label: How do you work around it today?
+      description: What you do now instead, and where it falls short.

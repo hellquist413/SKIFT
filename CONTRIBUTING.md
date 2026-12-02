@@ -31,18 +31,18 @@ the checks, on macOS (the commands use [Ninja](https://ninja-build.org), `brew i
 
 ```bash
 cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release -DSKIFT_BUILD_TESTS=ON
-cmake --build build-dev --target SKIFT_Standalone PresetCheck SeqClipCheck SeqTrace
+cmake --build build-dev --target SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck SeqTrace
 ctest --test-dir build-dev --output-on-failure --parallel 4
 ```
 
 The standalone app is the quickest way to try a change: `build-dev/SKIFT_artefacts/Release/Standalone/`.
 
-On Windows, with Visual Studio's generator as CI uses it (the checks are only run on macOS in CI so
-far):
+On Windows, with Visual Studio's generator as CI uses it:
 
 ```bash
 cmake -S . -B build-dev -A x64 -DSKIFT_BUILD_TESTS=ON
-cmake --build build-dev --config Release --target SKIFT_Standalone --parallel
+cmake --build build-dev --config Release --target SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck SeqTrace --parallel
+ctest --test-dir build-dev -C Release --output-on-failure --parallel 4
 ```
 
 The app then lands in `build-dev/SKIFT_artefacts/Release/Standalone/` too, or in `Debug/` with
@@ -54,7 +54,8 @@ The app then lands in `build-dev/SKIFT_artefacts/Release/Standalone/` too, or in
 2. Keep one change per pull request; small ones get reviewed sooner.
 3. Follow the style around you: four spaces, braces on their own line, and comments that say why,
    not what.
-4. Make sure the CI checks pass (macOS build with the checks, Windows build).
+4. Make sure the CI checks pass: macOS and Windows both build SKIFT and run the checks, and `CI result`
+   must pass before a pull request can be merged.
 5. Fill in the pull request template: what changed, why, and how you tested it in a host.
 
 By opening a pull request you agree that your contribution is licensed under the
