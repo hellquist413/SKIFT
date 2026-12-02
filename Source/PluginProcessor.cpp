@@ -5266,59 +5266,14 @@ void SkiftAudioProcessor::publishOutput(const juce::AudioBuffer<float>& buffer)
     waveformCapture.pushAudioBlock(buffer);
 }
 
-void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
+SkiftAudioProcessor::BlockParameters SkiftAudioProcessor::readBlockParameters()
 {
-    juce::ScopedNoDenormals noDenormals;
-    auto totalNumInputChannels = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
-
-    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
-        buffer.clear(i, 0, buffer.getNumSamples());
-
-    // MIDI in: the host's transport, the voice setup, and the MIDI the voices will play
-    const auto transport = readHostTransport();
-    const double hostPpq = transport.ppq;
-    const bool hostPlaying = transport.playing;
-    prepareMidiInput(midiMessages, buffer.getNumSamples());
-
-    // 1. Load Enable States
-    // Note: We use the safe '?' operator check on the FM parameters below, but assume these core parameters exist.
-    bool osc1On = (bool)parameterCache.find("OSC1_ENABLE")->load();
-    bool osc2On = (bool)parameterCache.find("OSC2_ENABLE")->load();
-    bool osc3On = (bool)parameterCache.find("OSC3_ENABLE")->load();
-
-    // 2. Load Oscillator Types (1=Analog, 2=FM, 3=Noise)
-    int osc1Type = (int)parameterCache.find("OSC1TYPE")->load();
-    int osc2Type = (int)parameterCache.find("OSC2TYPE")->load();
-    int osc3Type = (int)parameterCache.find("OSC3TYPE")->load();
-
-    // 3. Load Wave Types (0=Sine, 1=Saw, 2=Square - depends on your enum mapping)
-    // Using 0-based index from AudioParameterChoice
-    int osc1WaveType = (int)parameterCache.find("OSC1_WAVETYPE")->load();
-    int osc2WaveType = (int)parameterCache.find("OSC2_WAVETYPE")->load();
-    int osc3WaveType = (int)parameterCache.find("OSC3_WAVETYPE")->load();
-
-    // 4. Load unique FM parameters safely.
-    float osc1_fmDepth = parameterCache.find("OSC1_FMDEPTH") ? parameterCache.find("OSC1_FMDEPTH")->load() : 0.0f;
-    float osc1_fmFreq = parameterCache.find("OSC1_FMFREQ") ? parameterCache.find("OSC1_FMFREQ")->load() : 0.0f;
-
-    float osc2_fmDepth = parameterCache.find("OSC2_FMDEPTH") ? parameterCache.find("OSC2_FMDEPTH")->load() : 0.0f;
-    float osc2_fmFreq = parameterCache.find("OSC2_FMFREQ") ? parameterCache.find("OSC2_FMFREQ")->load() : 0.0f;
-
-    float osc3_fmDepth = parameterCache.find("OSC3_FMDEPTH") ? parameterCache.find("OSC3_FMDEPTH")->load() : 0.0f;
-    float osc3_fmFreq = parameterCache.find("OSC3_FMFREQ") ? parameterCache.find("OSC3_FMFREQ")->load() : 0.0f;
-
-    float osc1_pwmWidth = parameterCache.find("OSC1_PWM_WIDTH")->load();
-    float osc2_pwmWidth = parameterCache.find("OSC2_PWM_WIDTH")->load();
-    float osc3_pwmWidth = parameterCache.find("OSC3_PWM_WIDTH")->load();
-
     // Matrix routes onto FX / FX-Seq knobs: the voices' average from the last block moves the value read here.
     // Envelope destinations are left out; every voice reshapes its own envelopes.
-    struct ParameterOverride { const char* id; float value; };
-    std::array<ParameterOverride, ModulationMatrix::routeCount> parameterOverrides {};
-    int parameterOverrideCount = 0;
+    BlockParameters parameters;
+    parameters.cache = &parameterCache;
     for (int index = ModulationMatrix::envelopeParameterCount;
-         index < ModulationMatrix::parameterDestinationCount && parameterOverrideCount < (int) parameterOverrides.size(); ++index)
+         index < ModulationMatrix::parameterDestinationCount && parameters.overrideCount < (int) parameters.overrides.size(); ++index)
     {
         const float amount = parameterModulation[(size_t) index];
         if (std::abs(amount) < 1.0e-4f || index == ModulationMatrix::masterPitchParameterIndex)   // voices apply it
@@ -5327,72 +5282,26 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
         if (const auto* parameter = apvts.getParameter(id))
         {
             const auto& range = parameter->getNormalisableRange();
-            parameterOverrides[(size_t) parameterOverrideCount++]
+            parameters.overrides[(size_t) parameters.overrideCount++]
                 = { id, range.convertFrom0to1(ModulationMatrix::modulatedPosition(parameter->getValue(), amount)) };
         }
     }
+    return parameters;
+}
 
-    const auto parameterValue = [this, &parameterOverrides, &parameterOverrideCount](const char* id, float fallback)
-    {
-        for (int index = 0; index < parameterOverrideCount; ++index)
-            if (std::strcmp(parameterOverrides[(size_t) index].id, id) == 0)
-                return parameterOverrides[(size_t) index].value;
+float SkiftAudioProcessor::BlockParameters::value(const char* id, float fallback) const
+{
+    for (int index = 0; index < overrideCount; ++index)
+        if (std::strcmp(overrides[(size_t) index].id, id) == 0)
+            return overrides[(size_t) index].value;
 
-        return parameterCache.get(id, fallback);
-    };
-    const auto syncRatioFromChoice = [](int choice)
-    {
-        static constexpr std::array<float, 6> ratios { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
-        return ratios[(size_t) juce::jlimit(0, (int) ratios.size() - 1, choice)];
-    };
+    return cache->get(id, fallback);
+}
 
-    const std::array<float, 3> oscillatorPhases {
-        parameterValue("OSC1_PHASE", 0.0f),
-        parameterValue("OSC2_PHASE", 0.0f),
-        parameterValue("OSC3_PHASE", 0.0f)
-    };
-    const std::array<float, 3> oscillatorPhaseRandom {
-        parameterValue("OSC1_PHASE_RANDOM", 0.0f),
-        parameterValue("OSC2_PHASE_RANDOM", 0.0f),
-        parameterValue("OSC3_PHASE_RANDOM", 0.0f)
-    };
-    const std::array<int, 3> oscillatorUnisonVoices {
-        OscData::unisonVoicesForChoice((int) parameterValue("OSC1_UNISON_VOICES", 0.0f)),
-        OscData::unisonVoicesForChoice((int) parameterValue("OSC2_UNISON_VOICES", 0.0f)),
-        OscData::unisonVoicesForChoice((int) parameterValue("OSC3_UNISON_VOICES", 0.0f))
-    };
-    const std::array<float, 3> oscillatorUnisonDetune {
-        parameterValue("OSC1_UNISON_DETUNE", 0.0f),
-        parameterValue("OSC2_UNISON_DETUNE", 0.0f),
-        parameterValue("OSC3_UNISON_DETUNE", 0.0f)
-    };
-    const std::array<float, 3> oscillatorSyncRatios {
-        syncRatioFromChoice((int) parameterValue("OSC1_SYNC_RATIO", 0.0f)),
-        syncRatioFromChoice((int) parameterValue("OSC2_SYNC_RATIO", 0.0f)),
-        syncRatioFromChoice((int) parameterValue("OSC3_SYNC_RATIO", 0.0f))
-    };
-    const std::array<int, 3> oscillatorWtTables {
-        (int) parameterValue("OSC1_WT_TABLE", 0.0f),
-        (int) parameterValue("OSC2_WT_TABLE", 0.0f),
-        (int) parameterValue("OSC3_WT_TABLE", 0.0f)
-    };
-    const std::array<float, 3> oscillatorWtPos {
-        parameterValue("OSC1_WT_POS", 0.0f),
-        parameterValue("OSC2_WT_POS", 0.0f),
-        parameterValue("OSC3_WT_POS", 0.0f)
-    };
-    const std::array<WavetableBank::WarpMode, 3> oscillatorWtWarpModes {
-        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC1_WT_WARP_MODE", 0.0f))),
-        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC2_WT_WARP_MODE", 0.0f))),
-        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC3_WT_WARP_MODE", 0.0f)))
-    };
-    const std::array<float, 3> oscillatorWtWarp {
-        parameterValue("OSC1_WT_WARP", 0.0f),
-        parameterValue("OSC2_WT_WARP", 0.0f),
-        parameterValue("OSC3_WT_WARP", 0.0f)
-    };
-
-    // Prepare GlitchStep modulator & rhythmic/melodic engine BEFORE rendering voices
+// The FX-SEQ's settings and step lanes for this block
+GlitchStepEngine::Params SkiftAudioProcessor::readFxSeqParams(const BlockParameters& blockParameters)
+{
+    const auto parameterValue = [&blockParameters](const char* id, float fallback) { return blockParameters.value(id, fallback); };
     GlitchStepEngine::Params glitchParams;
     glitchParams.enabled = parameterValue("GLITCH_ENABLE", 0.0f) >= 0.5f;
     if (glitchParams.enabled)
@@ -5518,7 +5427,14 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
             }
         }
     }
+    return glitchParams;
+}
 
+// The FX-SEQ's clock for this block: a reset after a preset or state load, the restart on a new note, then
+// the step positions
+void SkiftAudioProcessor::startFxSeqBlock(const GlitchStepEngine::Params& glitchParams, const juce::MidiBuffer& midiMessages,
+                                          int numSamples, double hostPpq, bool hostPlaying)
+{
     // Deterministic FX-SEQ reset whenever a preset or host state is loaded
     const uint64_t presetStateCounter = presetManager.getStateReplaceCounter();
     if (presetStateCounter != lastPresetStateCounter)
@@ -5554,7 +5470,113 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
         }
     }
 
-    glitchStep.prepareBlock(buffer.getNumSamples(), lastKnownArpBpm, hostPpq, hostPlaying, glitchParams);
+    glitchStep.prepareBlock(numSamples, lastKnownArpBpm, hostPpq, hostPlaying, glitchParams);
+}
+
+void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
+{
+    juce::ScopedNoDenormals noDenormals;
+    auto totalNumInputChannels = getTotalNumInputChannels();
+    auto totalNumOutputChannels = getTotalNumOutputChannels();
+
+    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
+        buffer.clear(i, 0, buffer.getNumSamples());
+
+    // MIDI in: the host's transport, the voice setup, and the MIDI the voices will play
+    const auto transport = readHostTransport();
+    const double hostPpq = transport.ppq;
+    const bool hostPlaying = transport.playing;
+    prepareMidiInput(midiMessages, buffer.getNumSamples());
+
+    // 1. Load Enable States
+    // Note: We use the safe '?' operator check on the FM parameters below, but assume these core parameters exist.
+    bool osc1On = (bool)parameterCache.find("OSC1_ENABLE")->load();
+    bool osc2On = (bool)parameterCache.find("OSC2_ENABLE")->load();
+    bool osc3On = (bool)parameterCache.find("OSC3_ENABLE")->load();
+
+    // 2. Load Oscillator Types (1=Analog, 2=FM, 3=Noise)
+    int osc1Type = (int)parameterCache.find("OSC1TYPE")->load();
+    int osc2Type = (int)parameterCache.find("OSC2TYPE")->load();
+    int osc3Type = (int)parameterCache.find("OSC3TYPE")->load();
+
+    // 3. Load Wave Types (0=Sine, 1=Saw, 2=Square - depends on your enum mapping)
+    // Using 0-based index from AudioParameterChoice
+    int osc1WaveType = (int)parameterCache.find("OSC1_WAVETYPE")->load();
+    int osc2WaveType = (int)parameterCache.find("OSC2_WAVETYPE")->load();
+    int osc3WaveType = (int)parameterCache.find("OSC3_WAVETYPE")->load();
+
+    // 4. Load unique FM parameters safely.
+    float osc1_fmDepth = parameterCache.find("OSC1_FMDEPTH") ? parameterCache.find("OSC1_FMDEPTH")->load() : 0.0f;
+    float osc1_fmFreq = parameterCache.find("OSC1_FMFREQ") ? parameterCache.find("OSC1_FMFREQ")->load() : 0.0f;
+
+    float osc2_fmDepth = parameterCache.find("OSC2_FMDEPTH") ? parameterCache.find("OSC2_FMDEPTH")->load() : 0.0f;
+    float osc2_fmFreq = parameterCache.find("OSC2_FMFREQ") ? parameterCache.find("OSC2_FMFREQ")->load() : 0.0f;
+
+    float osc3_fmDepth = parameterCache.find("OSC3_FMDEPTH") ? parameterCache.find("OSC3_FMDEPTH")->load() : 0.0f;
+    float osc3_fmFreq = parameterCache.find("OSC3_FMFREQ") ? parameterCache.find("OSC3_FMFREQ")->load() : 0.0f;
+
+    float osc1_pwmWidth = parameterCache.find("OSC1_PWM_WIDTH")->load();
+    float osc2_pwmWidth = parameterCache.find("OSC2_PWM_WIDTH")->load();
+    float osc3_pwmWidth = parameterCache.find("OSC3_PWM_WIDTH")->load();
+
+    // Matrix routes onto FX / FX-Seq knobs replace the stored value (readBlockParameters)
+    const auto blockParameters = readBlockParameters();
+    const auto parameterValue = [&blockParameters](const char* id, float fallback) { return blockParameters.value(id, fallback); };
+    const auto syncRatioFromChoice = [](int choice)
+    {
+        static constexpr std::array<float, 6> ratios { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
+        return ratios[(size_t) juce::jlimit(0, (int) ratios.size() - 1, choice)];
+    };
+
+    const std::array<float, 3> oscillatorPhases {
+        parameterValue("OSC1_PHASE", 0.0f),
+        parameterValue("OSC2_PHASE", 0.0f),
+        parameterValue("OSC3_PHASE", 0.0f)
+    };
+    const std::array<float, 3> oscillatorPhaseRandom {
+        parameterValue("OSC1_PHASE_RANDOM", 0.0f),
+        parameterValue("OSC2_PHASE_RANDOM", 0.0f),
+        parameterValue("OSC3_PHASE_RANDOM", 0.0f)
+    };
+    const std::array<int, 3> oscillatorUnisonVoices {
+        OscData::unisonVoicesForChoice((int) parameterValue("OSC1_UNISON_VOICES", 0.0f)),
+        OscData::unisonVoicesForChoice((int) parameterValue("OSC2_UNISON_VOICES", 0.0f)),
+        OscData::unisonVoicesForChoice((int) parameterValue("OSC3_UNISON_VOICES", 0.0f))
+    };
+    const std::array<float, 3> oscillatorUnisonDetune {
+        parameterValue("OSC1_UNISON_DETUNE", 0.0f),
+        parameterValue("OSC2_UNISON_DETUNE", 0.0f),
+        parameterValue("OSC3_UNISON_DETUNE", 0.0f)
+    };
+    const std::array<float, 3> oscillatorSyncRatios {
+        syncRatioFromChoice((int) parameterValue("OSC1_SYNC_RATIO", 0.0f)),
+        syncRatioFromChoice((int) parameterValue("OSC2_SYNC_RATIO", 0.0f)),
+        syncRatioFromChoice((int) parameterValue("OSC3_SYNC_RATIO", 0.0f))
+    };
+    const std::array<int, 3> oscillatorWtTables {
+        (int) parameterValue("OSC1_WT_TABLE", 0.0f),
+        (int) parameterValue("OSC2_WT_TABLE", 0.0f),
+        (int) parameterValue("OSC3_WT_TABLE", 0.0f)
+    };
+    const std::array<float, 3> oscillatorWtPos {
+        parameterValue("OSC1_WT_POS", 0.0f),
+        parameterValue("OSC2_WT_POS", 0.0f),
+        parameterValue("OSC3_WT_POS", 0.0f)
+    };
+    const std::array<WavetableBank::WarpMode, 3> oscillatorWtWarpModes {
+        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC1_WT_WARP_MODE", 0.0f))),
+        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC2_WT_WARP_MODE", 0.0f))),
+        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC3_WT_WARP_MODE", 0.0f)))
+    };
+    const std::array<float, 3> oscillatorWtWarp {
+        parameterValue("OSC1_WT_WARP", 0.0f),
+        parameterValue("OSC2_WT_WARP", 0.0f),
+        parameterValue("OSC3_WT_WARP", 0.0f)
+    };
+
+    // FX-SEQ: its settings, then its clock, before the voices render
+    const auto glitchParams = readFxSeqParams(blockParameters);
+    startFxSeqBlock(glitchParams, midiMessages, buffer.getNumSamples(), hostPpq, hostPlaying);
 
     // Envelope settings are read once per block and shared by every voice.
     // Each segment bends by the envelope's master CURVE plus that segment's own offset.
@@ -6028,11 +6050,11 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
             if (bank == 2)
                 return fxSeqBankValue(id, fallback);
             // Matrix routes onto the second instance are listed under their FX2_ id
-            for (int index = 0; index < parameterOverrideCount; ++index)
-                if (const char* overrideId = parameterOverrides[(size_t) index].id;
+            for (int index = 0; index < blockParameters.overrideCount; ++index)
+                if (const char* overrideId = blockParameters.overrides[(size_t) index].id;
                     std::strncmp(overrideId, "FX2_", 4) == 0 && std::strncmp(id, "FX_", 3) == 0
                     && std::strcmp(overrideId + 4, id + 3) == 0)
-                    return parameterOverrides[(size_t) index].value;
+                    return blockParameters.overrides[(size_t) index].value;
             return fxBankBValue(id, fallback);
         };
         const auto rateValue = [&](const char* rateId, const char* syncId, const char* divisionId, float fallback)

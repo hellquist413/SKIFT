@@ -361,6 +361,19 @@ private:
     struct HostTransport { double ppq = 0.0; bool playing = false; };
     HostTransport readHostTransport();
     void prepareMidiInput(juce::MidiBuffer& midiMessages, int numSamples);
+    // Parameter values for one block: a matrix route onto an FX or FX-SEQ knob replaces the stored value
+    struct BlockParameters
+    {
+        struct Override { const char* id; float value; };
+        std::array<Override, ModulationMatrix::routeCount> overrides {};
+        int overrideCount = 0;
+        const ParameterLookupCache* cache = nullptr;
+        float value(const char* id, float fallback) const;
+    };
+    BlockParameters readBlockParameters();
+    GlitchStepEngine::Params readFxSeqParams(const BlockParameters& blockParameters);
+    void startFxSeqBlock(const GlitchStepEngine::Params& glitchParams, const juce::MidiBuffer& midiMessages,
+                         int numSamples, double hostPpq, bool hostPlaying);
     void publishOutput(const juce::AudioBuffer<float>& buffer);
     void processMasterOutput(juce::AudioBuffer<float>& buffer, float panModOffset);
     void processArpeggiator(juce::MidiBuffer& midiMessages, int numSamples);
