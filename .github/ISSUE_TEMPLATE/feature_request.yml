@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea for SKIFT
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do that SKIFT does not let you do?
+      description: Describe the music or the workflow first, the solution second.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you work around it today?
+      description: What you do now instead, and where it falls short.

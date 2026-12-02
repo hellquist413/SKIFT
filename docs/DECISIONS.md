@@ -8,6 +8,8 @@ says why.
 
 - **Every change goes through a pull request against `main` in this repository**, the maintainer's
   own included, so all changes are reviewed and checked the same way.
+- **Contributions come in under AGPL-3.0, the licence SKIFT goes out under.** There is no separate
+  contributor agreement, so contributing needs nothing more than a pull request.
 - **`main` is the development branch, and a release is tested before it is tagged.** A pull request
   is merged once CI is green. Nothing on `main` reaches users until a version tag is pushed (only
   `site/` is published straight from `main`), so the build is played in a host before tagging, not

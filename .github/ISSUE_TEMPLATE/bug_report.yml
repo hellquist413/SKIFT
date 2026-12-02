@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in SKIFT does not work, sounds wrong or crashes
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. The more exact the steps, the faster it gets fixed.
+  - type: input
+    id: version
+    attributes:
+      label: SKIFT version
+      description: The release you downloaded (for example SKIFT 1.0.0)
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options: [VST3, AU, Standalone]
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Host and its version
+      description: For the Standalone app, write "none"
+      placeholder: "Ableton Live 12.1, Logic Pro 11, Bitwig 5.2, Reaper 7..."
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "macOS 15.2 (Apple silicon) / Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Which preset, which knobs, what you played
+      placeholder: |
+        1. Load the preset "PAD Wide Pad"
+        2. Turn FX-SEQ on
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Files
+      description: A crash log, a screenshot, a short recording or the .synthpreset file. Drag them here.

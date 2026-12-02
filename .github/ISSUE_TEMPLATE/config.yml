@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User manual
+    url: https://github.com/hellquist413/SKIFT/blob/main/docs/MANUAL.md
+    about: How every section of SKIFT works.
