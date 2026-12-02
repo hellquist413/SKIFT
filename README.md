@@ -84,6 +84,13 @@ cmake --build build-clap --target SKIFT_CLAP
 ```
 They are not copied into the system's plugin folders; copy them yourself to try them in a host.
 
+On Linux (there is no release for it yet, but it builds and CI checks it), install the libraries JUCE
+needs first; on Debian and Ubuntu:
+
+```bash
+sudo apt-get install ninja-build pkg-config libasound2-dev libjack-jackd2-dev ladspa-sdk libcurl4-openssl-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libwebkit2gtk-4.1-dev libglu1-mesa-dev mesa-common-dev
+```
+
 On macOS, if configuring fails with a `tapi` or "unknown architecture" error, point CMake at Xcode
 instead of the Command Line Tools, and set its SDK too (JUCE's helper tool `juceaide` is configured
 on its own and does not see `CMAKE_OSX_SYSROOT`). Then configure in an empty build folder:
@@ -99,7 +106,7 @@ Configure with `-DSKIFT_BUILD_TESTS=ON` to build the checks in `Tests/` and run 
 `PresetCheck` plays a note through every factory preset and fails on silence, non-finite output,
 clipping or a tail that never ends; `SeqClipCheck` covers the SEQ clip; `SessionCheck` feeds SKIFT
 damaged sessions and preset files and fails if one crashes it or makes its output non-finite. Every
-pull request runs them on macOS and Windows (`.github/workflows/ci.yml`).
+pull request runs them on macOS, Windows and Linux (`.github/workflows/ci.yml`).
 
 ```bash
 cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release -DSKIFT_BUILD_TESTS=ON
