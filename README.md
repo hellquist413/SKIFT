@@ -97,12 +97,13 @@ export SDKROOT=$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sd
 
 Configure with `-DSKIFT_BUILD_TESTS=ON` to build the checks in `Tests/` and run them with `ctest`.
 `PresetCheck` plays a note through every factory preset and fails on silence, non-finite output,
-clipping or a tail that never ends; `SeqClipCheck` covers the SEQ clip. Every pull request runs them on
-macOS (`.github/workflows/ci.yml`), along with a Windows build.
+clipping or a tail that never ends; `SeqClipCheck` covers the SEQ clip; `SessionCheck` feeds SKIFT
+damaged sessions and preset files and fails if one crashes it or makes its output non-finite. Every
+pull request runs them on macOS and Windows (`.github/workflows/ci.yml`).
 
 ```bash
 cmake -S . -B build-dev -G Ninja -DCMAKE_BUILD_TYPE=Release -DSKIFT_BUILD_TESTS=ON
-cmake --build build-dev --target PresetCheck SeqClipCheck SeqTrace
+cmake --build build-dev --target PresetCheck SeqClipCheck SessionCheck SeqTrace
 ctest --test-dir build-dev --output-on-failure --parallel 4
 ```
 
