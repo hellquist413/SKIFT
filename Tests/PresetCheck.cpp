@@ -64,7 +64,9 @@ int main(int argc, char** argv)
 
     int presetCount = 0;
     {
-        SkiftAudioProcessor probe;
+        // On the heap, as a host creates it: the processor is over 1 MB, more than a Windows main thread's stack
+        const auto probeOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& probe = *probeOwner;
         presetCount = (int) probe.getPresetManager().getPresets().size();
     }
 
@@ -73,7 +75,8 @@ int main(int argc, char** argv)
     juce::String quietestName, loudestName;
     for (int index = shard; index < presetCount; index += shards)
     {
-        SkiftAudioProcessor processor;   // a fresh instance per preset: no state carries over
+        const auto processorOwner = std::make_unique<SkiftAudioProcessor>();   // a fresh instance per preset: no state carries over
+        auto& processor = *processorOwner;
         auto& presets = processor.getPresetManager();
         if (index >= (int) presets.getPresets().size()
             || presets.getPresets()[(size_t) index].origin != PresetManager::Origin::factory)

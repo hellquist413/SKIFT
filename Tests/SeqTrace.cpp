@@ -116,7 +116,9 @@ std::vector<Case> cases()
            #endif
         } });
 
-    SkiftAudioProcessor probe;
+    // On the heap, as a host creates it: the processor is over 1 MB, more than a Windows main thread's stack
+    const auto probeOwner = std::make_unique<SkiftAudioProcessor>();
+    auto& probe = *probeOwner;
     const auto& presets = probe.getPresetManager().getPresets();
     for (int i = 0; i < (int) presets.size(); ++i)
     {
@@ -196,7 +198,8 @@ int main(int argc, char** argv)
     const auto allScenarios = scenarios();
     for (int i = shard; i < (int) allCases.size(); i += shards)
     {
-        SkiftAudioProcessor processor;
+        const auto processorOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& processor = *processorOwner;
         juce::String log;
         for (const auto& s : allScenarios)
             run(processor, allCases[(size_t) i], s, log);
