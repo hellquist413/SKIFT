@@ -5473,6 +5473,82 @@ void SkiftAudioProcessor::startFxSeqBlock(const GlitchStepEngine::Params& glitch
     glitchStep.prepareBlock(numSamples, lastKnownArpBpm, hostPpq, hostPlaying, glitchParams);
 }
 
+// The free-running LFO clocks advance by one block, also while no voice plays
+void SkiftAudioProcessor::advanceFreeLfoClocks(const BlockParameters& blockParameters, int numSamples,
+                                               double hostPpq, bool hostPlaying)
+{
+    const auto parameterValue = [&blockParameters](const char* id, float fallback) { return blockParameters.value(id, fallback); };
+    const double sr = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+    const double blockSec = (double) numSamples / sr;
+    const auto advanceFreeLfo = [&](double& ph, float& rCurr, float& rNext,
+                                    bool synced, int divIdx, float rateHz)
+    {
+        const double hz = synced ? MusicalTime::getFrequencyHz(divIdx, lastKnownArpBpm)
+                                 : (double) juce::jlimit(0.0f, 100.0f, rateHz);
+        if (synced && hostPlaying && std::isfinite(hostPpq))
+        {
+            const double beats = MusicalTime::getBeatsPerCycle(divIdx);
+            if (beats > 0.0)
+            {
+                const double cyc = (hostPpq + blockSec * (lastKnownArpBpm / 60.0)) / beats;
+                ph = cyc - std::floor(cyc);
+                if (ph < 0.0) ph += 1.0;
+                return;
+            }
+        }
+        ph += hz * blockSec;
+        if (ph >= 1.0)
+        {
+            ph -= std::floor(ph);
+            rCurr = rNext;
+            rNext = freeLfoRng.nextFloat() * 2.0f - 1.0f;
+        }
+    };
+
+    advanceFreeLfo(globalFreeLfo.lfo1Phase, globalFreeLfo.lfo1Rand, globalFreeLfo.lfo1NextRand,
+                   parameterValue("LFO_SYNC", 0.0f) >= 0.5f,
+                   (int) parameterValue("LFO_DIVISION", 4.0f),
+                   parameterValue("LFO_RATE", 2.0f));
+    advanceFreeLfo(globalFreeLfo.lfo2Phase, globalFreeLfo.lfo2Rand, globalFreeLfo.lfo2NextRand,
+                   parameterValue("LFO2_SYNC", 0.0f) >= 0.5f,
+                   (int) parameterValue("LFO2_DIVISION", 4.0f),
+                   parameterValue("LFO2_RATE", 2.0f));
+
+    const bool stSync = parameterValue("STEP_LFO_SYNC", 1.0f) >= 0.5f;
+    const int stDiv = (int) parameterValue("STEP_LFO_DIVISION", 6.0f);
+    const int stLen = juce::jlimit(1, stepLfoMaxSteps, (int) parameterValue("STEP_LFO_LENGTH", 8.0f));
+    const float stSwing = juce::jlimit(0.0f, 0.5f, parameterValue("STEP_LFO_SWING", 0.0f));
+    const double stHz = stSync ? MusicalTime::getFrequencyHz(stDiv, lastKnownArpBpm)
+                               : (double) juce::jlimit(0.0f, 80.0f, parameterValue("STEP_LFO_RATE", 4.0f));
+    if (stSync && hostPlaying && std::isfinite(hostPpq))
+    {
+        const double beats = MusicalTime::getBeatsPerCycle(stDiv);
+        if (beats > 0.0)
+        {
+            const double total = (hostPpq + blockSec * (lastKnownArpBpm / 60.0)) / beats;
+            const int64_t pair = (int64_t) std::floor(total * 0.5);
+            const double inPair = total - 2.0 * (double) pair;
+            globalFreeLfo.stepOffBeat = inPair >= 1.0 + (double) stSwing;
+            const int64_t ord = pair * 2 + (globalFreeLfo.stepOffBeat ? 1 : 0);
+            globalFreeLfo.stepIndex = (int) (((ord % stLen) + stLen) % stLen);
+            globalFreeLfo.stepPhase = globalFreeLfo.stepOffBeat ? inPair - (1.0 + (double) stSwing) : inPair;
+        }
+    }
+    else
+    {
+        globalFreeLfo.stepPhase += stHz * blockSec;
+        for (int guard = 0; guard < 64; ++guard)
+        {
+            const double stepLen = globalFreeLfo.stepOffBeat ? (1.0 - (double) stSwing) : (1.0 + (double) stSwing);
+            if (globalFreeLfo.stepPhase < stepLen)
+                break;
+            globalFreeLfo.stepPhase -= stepLen;
+            globalFreeLfo.stepIndex = (globalFreeLfo.stepIndex + 1) % stLen;
+            globalFreeLfo.stepOffBeat = ! globalFreeLfo.stepOffBeat;
+        }
+    }
+}
+
 void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -5872,77 +5948,7 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
     }
 
     // Advance the continuous global FREE-mode LFO clocks by one block (runs even with 0 active voices!)
-    {
-        const double sr = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
-        const double blockSec = (double) buffer.getNumSamples() / sr;
-        const auto advanceFreeLfo = [&](double& ph, float& rCurr, float& rNext,
-                                        bool synced, int divIdx, float rateHz)
-        {
-            const double hz = synced ? MusicalTime::getFrequencyHz(divIdx, lastKnownArpBpm)
-                                     : (double) juce::jlimit(0.0f, 100.0f, rateHz);
-            if (synced && hostPlaying && std::isfinite(hostPpq))
-            {
-                const double beats = MusicalTime::getBeatsPerCycle(divIdx);
-                if (beats > 0.0)
-                {
-                    const double cyc = (hostPpq + blockSec * (lastKnownArpBpm / 60.0)) / beats;
-                    ph = cyc - std::floor(cyc);
-                    if (ph < 0.0) ph += 1.0;
-                    return;
-                }
-            }
-            ph += hz * blockSec;
-            if (ph >= 1.0)
-            {
-                ph -= std::floor(ph);
-                rCurr = rNext;
-                rNext = freeLfoRng.nextFloat() * 2.0f - 1.0f;
-            }
-        };
-
-        advanceFreeLfo(globalFreeLfo.lfo1Phase, globalFreeLfo.lfo1Rand, globalFreeLfo.lfo1NextRand,
-                       parameterValue("LFO_SYNC", 0.0f) >= 0.5f,
-                       (int) parameterValue("LFO_DIVISION", 4.0f),
-                       parameterValue("LFO_RATE", 2.0f));
-        advanceFreeLfo(globalFreeLfo.lfo2Phase, globalFreeLfo.lfo2Rand, globalFreeLfo.lfo2NextRand,
-                       parameterValue("LFO2_SYNC", 0.0f) >= 0.5f,
-                       (int) parameterValue("LFO2_DIVISION", 4.0f),
-                       parameterValue("LFO2_RATE", 2.0f));
-
-        const bool stSync = parameterValue("STEP_LFO_SYNC", 1.0f) >= 0.5f;
-        const int stDiv = (int) parameterValue("STEP_LFO_DIVISION", 6.0f);
-        const int stLen = juce::jlimit(1, stepLfoMaxSteps, (int) parameterValue("STEP_LFO_LENGTH", 8.0f));
-        const float stSwing = juce::jlimit(0.0f, 0.5f, parameterValue("STEP_LFO_SWING", 0.0f));
-        const double stHz = stSync ? MusicalTime::getFrequencyHz(stDiv, lastKnownArpBpm)
-                                   : (double) juce::jlimit(0.0f, 80.0f, parameterValue("STEP_LFO_RATE", 4.0f));
-        if (stSync && hostPlaying && std::isfinite(hostPpq))
-        {
-            const double beats = MusicalTime::getBeatsPerCycle(stDiv);
-            if (beats > 0.0)
-            {
-                const double total = (hostPpq + blockSec * (lastKnownArpBpm / 60.0)) / beats;
-                const int64_t pair = (int64_t) std::floor(total * 0.5);
-                const double inPair = total - 2.0 * (double) pair;
-                globalFreeLfo.stepOffBeat = inPair >= 1.0 + (double) stSwing;
-                const int64_t ord = pair * 2 + (globalFreeLfo.stepOffBeat ? 1 : 0);
-                globalFreeLfo.stepIndex = (int) (((ord % stLen) + stLen) % stLen);
-                globalFreeLfo.stepPhase = globalFreeLfo.stepOffBeat ? inPair - (1.0 + (double) stSwing) : inPair;
-            }
-        }
-        else
-        {
-            globalFreeLfo.stepPhase += stHz * blockSec;
-            for (int guard = 0; guard < 64; ++guard)
-            {
-                const double stepLen = globalFreeLfo.stepOffBeat ? (1.0 - (double) stSwing) : (1.0 + (double) stSwing);
-                if (globalFreeLfo.stepPhase < stepLen)
-                    break;
-                globalFreeLfo.stepPhase -= stepLen;
-                globalFreeLfo.stepIndex = (globalFreeLfo.stepIndex + 1) % stLen;
-                globalFreeLfo.stepOffBeat = ! globalFreeLfo.stepOffBeat;
-            }
-        }
-    }
+    advanceFreeLfoClocks(blockParameters, buffer.getNumSamples(), hostPpq, hostPlaying);
 
     activeVoiceCountAtomic.store(activeVoiceCount);
 

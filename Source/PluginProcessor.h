@@ -374,6 +374,7 @@ private:
     GlitchStepEngine::Params readFxSeqParams(const BlockParameters& blockParameters);
     void startFxSeqBlock(const GlitchStepEngine::Params& glitchParams, const juce::MidiBuffer& midiMessages,
                          int numSamples, double hostPpq, bool hostPlaying);
+    void advanceFreeLfoClocks(const BlockParameters& blockParameters, int numSamples, double hostPpq, bool hostPlaying);
     void publishOutput(const juce::AudioBuffer<float>& buffer);
     void processMasterOutput(juce::AudioBuffer<float>& buffer, float panModOffset);
     void processArpeggiator(juce::MidiBuffer& midiMessages, int numSamples);
