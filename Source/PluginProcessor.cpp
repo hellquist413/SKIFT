@@ -6090,6 +6090,102 @@ bool SkiftAudioProcessor::processFxRack(juce::AudioBuffer<float>& buffer, const 
     return fxParams.limiterEnable;
 }
 
+// What the active voices report after rendering: summed or latest for the displays, the strongest voice's
+// modulation for the shared targets
+SkiftAudioProcessor::VoiceSums SkiftAudioProcessor::sumActiveVoices()
+{
+    VoiceSums sums;
+    for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
+    {
+        if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex));
+            voice != nullptr && voice->isVoiceActive())
+        {
+            if (voice->consumeNoteStarted())
+            {
+                visualLastNote.store(voice->getCurrentMidiNote(), std::memory_order_relaxed);
+                visualNoteStartSerial.fetch_add(1, std::memory_order_relaxed);
+            }
+            sums.cutoff1Sum += voice->getVisualFilterCutoffHz(0);
+            sums.cutoff2Sum += voice->getVisualFilterCutoffHz(1);
+            sums.latestLfo1Phase = voice->getVisualLfoPhase(0);
+            sums.latestLfo2Phase = voice->getVisualLfoPhase(1);
+            sums.latestStepIndex = voice->getVisualStepLfoIndex();
+
+            // Shared (not per-voice) targets take the strongest voice's modulation, not the mean: with the
+            // mean, every voice still releasing (its envelopes near zero) pulled the movement down to a sliver
+            const auto strongest = [](float& kept, float candidate) noexcept
+            {
+                if (std::abs(candidate) > std::abs(kept))
+                    kept = candidate;
+            };
+            const auto gMod = voice->getLastGlobalModValues();
+            strongest(sums.globalModSum.fxDistMix,   gMod.fxDistMix);
+            strongest(sums.globalModSum.fxChorusMix, gMod.fxChorusMix);
+            strongest(sums.globalModSum.fxDelayMix,  gMod.fxDelayMix);
+            strongest(sums.globalModSum.fxReverbMix, gMod.fxReverbMix);
+            strongest(sums.globalModSum.masterPan,   gMod.masterPan);
+
+            const auto& voiceParameterMod = voice->getParameterModulation();
+            for (size_t index = 0; index < sums.parameterModSum.size(); ++index)
+                strongest(sums.parameterModSum[index], voiceParameterMod[index]);
+
+            for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
+                strongest(sums.modulationSourceSums[(size_t) source], voice->getVisualModulationSourceValue(source));
+
+            ++sums.activeVoiceCount;
+        }
+    }
+    return sums;
+}
+
+// Publishes the voices' state to the displays and keeps their matrix modulation for the next block's
+// parameter reads. Returns the modulation of the shared targets, which the FX rack and the master output use.
+SynthVoice::GlobalModValues SkiftAudioProcessor::publishVoiceState(const VoiceSums& sums,
+                                                                   const BlockParameters& blockParameters)
+{
+    const auto parameterValue = [&blockParameters](const char* id, float fallback) { return blockParameters.value(id, fallback); };
+    activeVoiceCountAtomic.store(sums.activeVoiceCount);
+
+    SynthVoice::GlobalModValues avgGlobalMod {};
+    if (sums.activeVoiceCount > 0)
+    {
+        const float invVoices = 1.0f / (float) sums.activeVoiceCount;
+        visualFilterCutoff1Hz.store(sums.cutoff1Sum * invVoices);
+        visualFilterCutoff2Hz.store(sums.cutoff2Sum * invVoices);
+        visualLfo1Phase.store(sums.latestLfo1Phase);
+        visualLfo2Phase.store(sums.latestLfo2Phase);
+        visualStepLfoIndex.store(sums.latestStepIndex);
+
+        avgGlobalMod = sums.globalModSum;   // already the strongest voice's values
+        for (size_t index = 0; index < sums.parameterModSum.size(); ++index)
+            parameterModulation[index] = sums.parameterModSum[index];
+
+        for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
+            visualModulationSources[(size_t) source].store(sums.modulationSourceSums[(size_t) source]);
+    }
+    else
+    {
+        visualFilterCutoff1Hz.store(std::numeric_limits<float>::quiet_NaN());
+        visualFilterCutoff2Hz.store(std::numeric_limits<float>::quiet_NaN());
+        // Keep FREE-mode LFO playheads visibly gliding even when no voices are held
+        if (parameterValue("LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
+            visualLfo1Phase.store((float) std::fmod(globalFreeLfo.lfo1Phase + (double) (parameterValue("LFO_PHASE", 0.0f) / 360.0f), 1.0));
+        if (parameterValue("LFO2_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO2_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
+            visualLfo2Phase.store((float) std::fmod(globalFreeLfo.lfo2Phase + (double) (parameterValue("LFO2_PHASE", 0.0f) / 360.0f), 1.0));
+        if (parameterValue("STEP_LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("STEP_LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
+            visualStepLfoIndex.store(globalFreeLfo.stepIndex);
+        parameterModulation.fill(0.0f);
+
+        for (auto& source : visualModulationSources)
+            source.store(0.0f);
+        visualModulationSources[(size_t) ModulationMatrix::Source::pitchBend].store(
+            visualPitchWheel.load(std::memory_order_relaxed));
+        visualModulationSources[(size_t) ModulationMatrix::Source::modWheel].store(
+            visualModWheel.load(std::memory_order_relaxed) * parameterCache.get("MOD_WHEEL_DEPTH", 1.0f));
+    }
+    return avgGlobalMod;
+}
+
 void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -6415,99 +6511,12 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
         publishSignalTap(tapAmpIn, sum.ampIn, tapSamples);           publishSignalTap(tapAmpOut, sum.ampOut, tapSamples);
     }
 
-    float cutoff1Sum = 0.0f;
-    float cutoff2Sum = 0.0f;
-    std::array<float, (size_t) ModulationMatrix::Source::count> modulationSourceSums {};
-    SynthVoice::GlobalModValues globalModSum {};
-    std::array<float, ModulationMatrix::parameterDestinationCount> parameterModSum {};
-    float latestLfo1Phase = 0.0f;
-    float latestLfo2Phase = 0.0f;
-    int latestStepIndex = 0;
-    int activeVoiceCount = 0;
-
-    for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
-    {
-        if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex));
-            voice != nullptr && voice->isVoiceActive())
-        {
-            if (voice->consumeNoteStarted())
-            {
-                visualLastNote.store(voice->getCurrentMidiNote(), std::memory_order_relaxed);
-                visualNoteStartSerial.fetch_add(1, std::memory_order_relaxed);
-            }
-            cutoff1Sum += voice->getVisualFilterCutoffHz(0);
-            cutoff2Sum += voice->getVisualFilterCutoffHz(1);
-            latestLfo1Phase = voice->getVisualLfoPhase(0);
-            latestLfo2Phase = voice->getVisualLfoPhase(1);
-            latestStepIndex = voice->getVisualStepLfoIndex();
-
-            // Shared (not per-voice) targets take the strongest voice's modulation, not the mean: with the
-            // mean, every voice still releasing (its envelopes near zero) pulled the movement down to a sliver
-            const auto strongest = [](float& kept, float candidate) noexcept
-            {
-                if (std::abs(candidate) > std::abs(kept))
-                    kept = candidate;
-            };
-            const auto gMod = voice->getLastGlobalModValues();
-            strongest(globalModSum.fxDistMix,   gMod.fxDistMix);
-            strongest(globalModSum.fxChorusMix, gMod.fxChorusMix);
-            strongest(globalModSum.fxDelayMix,  gMod.fxDelayMix);
-            strongest(globalModSum.fxReverbMix, gMod.fxReverbMix);
-            strongest(globalModSum.masterPan,   gMod.masterPan);
-
-            const auto& voiceParameterMod = voice->getParameterModulation();
-            for (size_t index = 0; index < parameterModSum.size(); ++index)
-                strongest(parameterModSum[index], voiceParameterMod[index]);
-
-            for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
-                strongest(modulationSourceSums[(size_t) source], voice->getVisualModulationSourceValue(source));
-
-            ++activeVoiceCount;
-        }
-    }
+    const auto voiceSums = sumActiveVoices();
 
     // Advance the continuous global FREE-mode LFO clocks by one block (runs even with 0 active voices!)
     advanceFreeLfoClocks(blockParameters, buffer.getNumSamples(), hostPpq, hostPlaying);
 
-    activeVoiceCountAtomic.store(activeVoiceCount);
-
-    SynthVoice::GlobalModValues avgGlobalMod {};
-    if (activeVoiceCount > 0)
-    {
-        const float invVoices = 1.0f / (float) activeVoiceCount;
-        visualFilterCutoff1Hz.store(cutoff1Sum * invVoices);
-        visualFilterCutoff2Hz.store(cutoff2Sum * invVoices);
-        visualLfo1Phase.store(latestLfo1Phase);
-        visualLfo2Phase.store(latestLfo2Phase);
-        visualStepLfoIndex.store(latestStepIndex);
-
-        avgGlobalMod = globalModSum;   // already the strongest voice's values
-        for (size_t index = 0; index < parameterModSum.size(); ++index)
-            parameterModulation[index] = parameterModSum[index];
-
-        for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
-            visualModulationSources[(size_t) source].store(modulationSourceSums[(size_t) source]);
-    }
-    else
-    {
-        visualFilterCutoff1Hz.store(std::numeric_limits<float>::quiet_NaN());
-        visualFilterCutoff2Hz.store(std::numeric_limits<float>::quiet_NaN());
-        // Keep FREE-mode LFO playheads visibly gliding even when no voices are held
-        if (parameterValue("LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
-            visualLfo1Phase.store((float) std::fmod(globalFreeLfo.lfo1Phase + (double) (parameterValue("LFO_PHASE", 0.0f) / 360.0f), 1.0));
-        if (parameterValue("LFO2_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO2_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
-            visualLfo2Phase.store((float) std::fmod(globalFreeLfo.lfo2Phase + (double) (parameterValue("LFO2_PHASE", 0.0f) / 360.0f), 1.0));
-        if (parameterValue("STEP_LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("STEP_LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
-            visualStepLfoIndex.store(globalFreeLfo.stepIndex);
-        parameterModulation.fill(0.0f);
-
-        for (auto& source : visualModulationSources)
-            source.store(0.0f);
-        visualModulationSources[(size_t) ModulationMatrix::Source::pitchBend].store(
-            visualPitchWheel.load(std::memory_order_relaxed));
-        visualModulationSources[(size_t) ModulationMatrix::Source::modWheel].store(
-            visualModWheel.load(std::memory_order_relaxed) * parameterCache.get("MOD_WHEEL_DEPTH", 1.0f));
-    }
+    const auto avgGlobalMod = publishVoiceState(voiceSums, blockParameters);
 
     // The FX rack, with the FX-SEQ where the routing places it
     const bool limiterEnable = processFxRack(buffer, blockParameters, glitchParams, avgGlobalMod, tapsWanted);

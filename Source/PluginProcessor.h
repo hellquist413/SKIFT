@@ -375,6 +375,21 @@ private:
     void startFxSeqBlock(const GlitchStepEngine::Params& glitchParams, const juce::MidiBuffer& midiMessages,
                          int numSamples, double hostPpq, bool hostPlaying);
     void advanceFreeLfoClocks(const BlockParameters& blockParameters, int numSamples, double hostPpq, bool hostPlaying);
+    // What the active voices report after rendering (sumActiveVoices)
+    struct VoiceSums
+    {
+        float cutoff1Sum = 0.0f;
+        float cutoff2Sum = 0.0f;
+        std::array<float, (size_t) ModulationMatrix::Source::count> modulationSourceSums {};
+        SynthVoice::GlobalModValues globalModSum {};
+        std::array<float, ModulationMatrix::parameterDestinationCount> parameterModSum {};
+        float latestLfo1Phase = 0.0f;
+        float latestLfo2Phase = 0.0f;
+        int latestStepIndex = 0;
+        int activeVoiceCount = 0;
+    };
+    VoiceSums sumActiveVoices();
+    SynthVoice::GlobalModValues publishVoiceState(const VoiceSums& sums, const BlockParameters& blockParameters);
     bool processFxRack(juce::AudioBuffer<float>& buffer, const BlockParameters& blockParameters,
                        const GlitchStepEngine::Params& glitchParams,
                        const SynthVoice::GlobalModValues& avgGlobalMod, bool tapsWanted);
