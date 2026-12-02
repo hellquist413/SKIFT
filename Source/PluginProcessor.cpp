@@ -5549,331 +5549,13 @@ void SkiftAudioProcessor::advanceFreeLfoClocks(const BlockParameters& blockParam
     }
 }
 
-void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
+// The FX rack, with the FX-SEQ's audio where the signal routing and its bus place it. Returns whether the
+// master limiter is on, which bank A of the rack decides.
+bool SkiftAudioProcessor::processFxRack(juce::AudioBuffer<float>& buffer, const BlockParameters& blockParameters,
+                                        const GlitchStepEngine::Params& glitchParams,
+                                        const SynthVoice::GlobalModValues& avgGlobalMod, bool tapsWanted)
 {
-    juce::ScopedNoDenormals noDenormals;
-    auto totalNumInputChannels = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
-
-    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
-        buffer.clear(i, 0, buffer.getNumSamples());
-
-    // MIDI in: the host's transport, the voice setup, and the MIDI the voices will play
-    const auto transport = readHostTransport();
-    const double hostPpq = transport.ppq;
-    const bool hostPlaying = transport.playing;
-    prepareMidiInput(midiMessages, buffer.getNumSamples());
-
-    // 1. Load Enable States
-    // Note: We use the safe '?' operator check on the FM parameters below, but assume these core parameters exist.
-    bool osc1On = (bool)parameterCache.find("OSC1_ENABLE")->load();
-    bool osc2On = (bool)parameterCache.find("OSC2_ENABLE")->load();
-    bool osc3On = (bool)parameterCache.find("OSC3_ENABLE")->load();
-
-    // 2. Load Oscillator Types (1=Analog, 2=FM, 3=Noise)
-    int osc1Type = (int)parameterCache.find("OSC1TYPE")->load();
-    int osc2Type = (int)parameterCache.find("OSC2TYPE")->load();
-    int osc3Type = (int)parameterCache.find("OSC3TYPE")->load();
-
-    // 3. Load Wave Types (0=Sine, 1=Saw, 2=Square - depends on your enum mapping)
-    // Using 0-based index from AudioParameterChoice
-    int osc1WaveType = (int)parameterCache.find("OSC1_WAVETYPE")->load();
-    int osc2WaveType = (int)parameterCache.find("OSC2_WAVETYPE")->load();
-    int osc3WaveType = (int)parameterCache.find("OSC3_WAVETYPE")->load();
-
-    // 4. Load unique FM parameters safely.
-    float osc1_fmDepth = parameterCache.find("OSC1_FMDEPTH") ? parameterCache.find("OSC1_FMDEPTH")->load() : 0.0f;
-    float osc1_fmFreq = parameterCache.find("OSC1_FMFREQ") ? parameterCache.find("OSC1_FMFREQ")->load() : 0.0f;
-
-    float osc2_fmDepth = parameterCache.find("OSC2_FMDEPTH") ? parameterCache.find("OSC2_FMDEPTH")->load() : 0.0f;
-    float osc2_fmFreq = parameterCache.find("OSC2_FMFREQ") ? parameterCache.find("OSC2_FMFREQ")->load() : 0.0f;
-
-    float osc3_fmDepth = parameterCache.find("OSC3_FMDEPTH") ? parameterCache.find("OSC3_FMDEPTH")->load() : 0.0f;
-    float osc3_fmFreq = parameterCache.find("OSC3_FMFREQ") ? parameterCache.find("OSC3_FMFREQ")->load() : 0.0f;
-
-    float osc1_pwmWidth = parameterCache.find("OSC1_PWM_WIDTH")->load();
-    float osc2_pwmWidth = parameterCache.find("OSC2_PWM_WIDTH")->load();
-    float osc3_pwmWidth = parameterCache.find("OSC3_PWM_WIDTH")->load();
-
-    // Matrix routes onto FX / FX-Seq knobs replace the stored value (readBlockParameters)
-    const auto blockParameters = readBlockParameters();
     const auto parameterValue = [&blockParameters](const char* id, float fallback) { return blockParameters.value(id, fallback); };
-    const auto syncRatioFromChoice = [](int choice)
-    {
-        static constexpr std::array<float, 6> ratios { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
-        return ratios[(size_t) juce::jlimit(0, (int) ratios.size() - 1, choice)];
-    };
-
-    const std::array<float, 3> oscillatorPhases {
-        parameterValue("OSC1_PHASE", 0.0f),
-        parameterValue("OSC2_PHASE", 0.0f),
-        parameterValue("OSC3_PHASE", 0.0f)
-    };
-    const std::array<float, 3> oscillatorPhaseRandom {
-        parameterValue("OSC1_PHASE_RANDOM", 0.0f),
-        parameterValue("OSC2_PHASE_RANDOM", 0.0f),
-        parameterValue("OSC3_PHASE_RANDOM", 0.0f)
-    };
-    const std::array<int, 3> oscillatorUnisonVoices {
-        OscData::unisonVoicesForChoice((int) parameterValue("OSC1_UNISON_VOICES", 0.0f)),
-        OscData::unisonVoicesForChoice((int) parameterValue("OSC2_UNISON_VOICES", 0.0f)),
-        OscData::unisonVoicesForChoice((int) parameterValue("OSC3_UNISON_VOICES", 0.0f))
-    };
-    const std::array<float, 3> oscillatorUnisonDetune {
-        parameterValue("OSC1_UNISON_DETUNE", 0.0f),
-        parameterValue("OSC2_UNISON_DETUNE", 0.0f),
-        parameterValue("OSC3_UNISON_DETUNE", 0.0f)
-    };
-    const std::array<float, 3> oscillatorSyncRatios {
-        syncRatioFromChoice((int) parameterValue("OSC1_SYNC_RATIO", 0.0f)),
-        syncRatioFromChoice((int) parameterValue("OSC2_SYNC_RATIO", 0.0f)),
-        syncRatioFromChoice((int) parameterValue("OSC3_SYNC_RATIO", 0.0f))
-    };
-    const std::array<int, 3> oscillatorWtTables {
-        (int) parameterValue("OSC1_WT_TABLE", 0.0f),
-        (int) parameterValue("OSC2_WT_TABLE", 0.0f),
-        (int) parameterValue("OSC3_WT_TABLE", 0.0f)
-    };
-    const std::array<float, 3> oscillatorWtPos {
-        parameterValue("OSC1_WT_POS", 0.0f),
-        parameterValue("OSC2_WT_POS", 0.0f),
-        parameterValue("OSC3_WT_POS", 0.0f)
-    };
-    const std::array<WavetableBank::WarpMode, 3> oscillatorWtWarpModes {
-        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC1_WT_WARP_MODE", 0.0f))),
-        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC2_WT_WARP_MODE", 0.0f))),
-        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC3_WT_WARP_MODE", 0.0f)))
-    };
-    const std::array<float, 3> oscillatorWtWarp {
-        parameterValue("OSC1_WT_WARP", 0.0f),
-        parameterValue("OSC2_WT_WARP", 0.0f),
-        parameterValue("OSC3_WT_WARP", 0.0f)
-    };
-
-    // FX-SEQ: its settings, then its clock, before the voices render
-    const auto glitchParams = readFxSeqParams(blockParameters);
-    startFxSeqBlock(glitchParams, midiMessages, buffer.getNumSamples(), hostPpq, hostPlaying);
-
-    // Envelope settings are read once per block and shared by every voice.
-    // Each segment bends by the envelope's master CURVE plus that segment's own offset.
-    std::array<AdsrData::Settings, SynthVoice::numEnvelopes> envelopeSettings;
-    {
-        static const std::array<const char*, SynthVoice::numEnvelopes> prefixes { "AMP", "FILT", "MOD", "MOD2", "MOD3", "FILT2" };
-        for (size_t e = 0; e < prefixes.size(); ++e)
-        {
-            // The ids are built once; joining strings here cost an allocation per read, every block
-            static const std::array<const char*, 9> suffixes { "_ENV_CURVE", "_ATTACK", "_HOLD", "_DECAY", "_SUSTAIN", "_RELEASE",
-                                                               "_ENV_ACURVE", "_ENV_DCURVE", "_ENV_RCURVE" };
-            static const auto ids = []
-            {
-                std::array<std::array<juce::String, 10>, SynthVoice::numEnvelopes> built;
-                for (size_t envelope = 0; envelope < built.size(); ++envelope)
-                {
-                    for (size_t index = 0; index < suffixes.size(); ++index)
-                        built[envelope][index] = juce::String(prefixes[envelope]) + suffixes[index];
-                    built[envelope][9] = juce::String(prefixes[envelope]) + "_ENV_MODE";
-                }
-                return built;
-            }();
-            const auto value = [&](const char* suffix, float fallback)
-            {
-                for (size_t index = 0; index < suffixes.size(); ++index)
-                    if (std::strcmp(suffixes[index], suffix) == 0)
-                        return parameterValue(ids[e][index].toRawUTF8(), fallback);
-                return parameterValue(ids[e][9].toRawUTF8(), fallback);
-            };
-            auto& settings = envelopeSettings[e];
-            const float masterCurve = value("_ENV_CURVE", 0.0f);
-            settings.attack  = value("_ATTACK", 0.005f);
-            settings.hold    = value("_HOLD", 0.0f);
-            settings.decay   = value("_DECAY", 0.18f);
-            settings.sustain = value("_SUSTAIN", 1.0f);
-            settings.release = value("_RELEASE", 0.1f);
-            settings.attackCurve  = masterCurve + value("_ENV_ACURVE", 0.0f);
-            settings.decayCurve   = masterCurve + value("_ENV_DCURVE", 0.0f);
-            settings.releaseCurve = masterCurve + value("_ENV_RCURVE", 0.0f);
-            settings.mode = (int) value("_ENV_MODE", 0.0f);
-        }
-    }
-
-    updateMacroAutomation(buffer.getNumSamples(), hostPpq, hostPlaying);
-
-    // Per-sample pitch offset for the voices: FX-Sequencer melody / tune / bend plus the arp pattern's bend
-    const float* voicePitchMod = glitchStep.isPitchModActive() ? glitchStep.getPitchOffsetBuffer() : nullptr;
-    if (arpBendActive && (int) combinedPitchBuffer.size() >= buffer.getNumSamples())
-    {
-        for (int n = 0; n < buffer.getNumSamples(); ++n)
-            combinedPitchBuffer[(size_t) n] = arpBendBuffer[(size_t) n] + (voicePitchMod != nullptr ? voicePitchMod[n] : 0.0f);
-        voicePitchMod = combinedPitchBuffer.data();
-    }
-
-    // Hoist per-block oscillator parameters ONCE outside the 16-voice loop (avoids 16x redundant hash lookups)
-    const std::array<int, 3> oscTypes { osc1Type, osc2Type, osc3Type };
-    const std::array<int, 3> oscWaveTypes { osc1WaveType, osc2WaveType, osc3WaveType };
-    const std::array<bool, 3> oscEnabledFlags { osc1On, osc2On, osc3On };
-    const std::array<float, 3> oscFmDepths { osc1_fmDepth, osc2_fmDepth, osc3_fmDepth };
-    const std::array<float, 3> oscFmFreqs { osc1_fmFreq, osc2_fmFreq, osc3_fmFreq };
-    const std::array<float, 3> oscPwmWidths { osc1_pwmWidth, osc2_pwmWidth, osc3_pwmWidth };
-    const std::array<int, 3> oscFmRatios {
-        osc1Type == (int) OscType::FM ? (int) parameterValue("OSC1_FM_RATIO", 0.0f) : 0,
-        osc2Type == (int) OscType::FM ? (int) parameterValue("OSC2_FM_RATIO", 0.0f) : 0,
-        osc3Type == (int) OscType::FM ? (int) parameterValue("OSC3_FM_RATIO", 0.0f) : 0
-    };
-    const std::array<float, 3> oscStereoWidths {
-        parameterValue("OSC1_STEREO_WIDTH", 0.0f),
-        parameterValue("OSC2_STEREO_WIDTH", 0.0f),
-        parameterValue("OSC3_STEREO_WIDTH", 0.0f)
-    };
-    const std::array<float, 3> oscPitchTotals {
-        parameterValue("OSC1_PITCH", 0.0f) + parameterValue("OSC1_FINE", 0.0f),
-        parameterValue("OSC2_PITCH", 0.0f) + parameterValue("OSC2_FINE", 0.0f),
-        parameterValue("OSC3_PITCH", 0.0f) + parameterValue("OSC3_FINE", 0.0f)
-    };
-    const std::array<int, 3> oscNoiseTypes {
-        osc1Type == (int) OscType::Noise ? (int) parameterValue("OSC1_NOISE_TYPE", 0.0f) : 0,
-        osc2Type == (int) OscType::Noise ? (int) parameterValue("OSC2_NOISE_TYPE", 0.0f) : 0,
-        osc3Type == (int) OscType::Noise ? (int) parameterValue("OSC3_NOISE_TYPE", 0.0f) : 0
-    };
-    const std::array<int, 3> oscSubShapes {
-        osc1Type == (int) OscType::Sub ? (int) parameterValue("OSC1_SUB_SHAPE", 0.0f) : 0,
-        osc2Type == (int) OscType::Sub ? (int) parameterValue("OSC2_SUB_SHAPE", 0.0f) : 0,
-        osc3Type == (int) OscType::Sub ? (int) parameterValue("OSC3_SUB_SHAPE", 0.0f) : 0
-    };
-    const std::array<float, 3> oscSubDrives {
-        osc1Type == (int) OscType::Sub ? parameterValue("OSC1_SUB_DRIVE", 0.15f) : 0.15f,
-        osc2Type == (int) OscType::Sub ? parameterValue("OSC2_SUB_DRIVE", 0.15f) : 0.15f,
-        osc3Type == (int) OscType::Sub ? parameterValue("OSC3_SUB_DRIVE", 0.15f) : 0.15f
-    };
-    const std::array<int, 3> oscSampleIndices {
-        osc1Type == (int) OscType::Sample ? (int) parameterValue("OSC1_SAMPLE_INDEX", 0.0f) : 0,
-        osc2Type == (int) OscType::Sample ? (int) parameterValue("OSC2_SAMPLE_INDEX", 0.0f) : 0,
-        osc3Type == (int) OscType::Sample ? (int) parameterValue("OSC3_SAMPLE_INDEX", 0.0f) : 0
-    };
-    const std::array<bool, 3> oscSampleLoops {
-        osc1Type == (int) OscType::Sample && parameterValue("OSC1_SAMPLE_LOOP", 0.0f) >= 0.5f,
-        osc2Type == (int) OscType::Sample && parameterValue("OSC2_SAMPLE_LOOP", 0.0f) >= 0.5f,
-        osc3Type == (int) OscType::Sample && parameterValue("OSC3_SAMPLE_LOOP", 0.0f) >= 0.5f
-    };
-    const std::array<float, 3> oscSampleStarts {
-        osc1Type == (int) OscType::Sample ? parameterValue("OSC1_SAMPLE_START", 0.0f) : 0.0f,
-        osc2Type == (int) OscType::Sample ? parameterValue("OSC2_SAMPLE_START", 0.0f) : 0.0f,
-        osc3Type == (int) OscType::Sample ? parameterValue("OSC3_SAMPLE_START", 0.0f) : 0.0f
-    };
-    const std::array<bool, 3> oscSampleRevs {
-        osc1Type == (int) OscType::Sample && parameterValue("OSC1_SAMPLE_REVERSE", 0.0f) >= 0.5f,
-        osc2Type == (int) OscType::Sample && parameterValue("OSC2_SAMPLE_REVERSE", 0.0f) >= 0.5f,
-        osc3Type == (int) OscType::Sample && parameterValue("OSC3_SAMPLE_REVERSE", 0.0f) >= 0.5f
-    };
-
-    for (int i = 0; i < synth.getNumVoices(); ++i)
-    {
-        if (auto *v = dynamic_cast<SynthVoice *>(synth.getVoice(i)))
-        {
-            v->setHostTransport(lastKnownArpBpm, hostPpq, hostPlaying);
-            v->setGlobalFreeLfoState(globalFreeLfo);
-            v->setGlitchPitchMod(voicePitchMod, buffer.getNumSamples());
-            v->setMacroOverrides(macroAutomation);
-
-            v->applyEnvelopeSettings(envelopeSettings);
-
-            v->setOsc1Enabled(osc1On);
-            v->setOsc2Enabled(osc2On);
-            v->setOsc3Enabled(osc3On);
-
-            std::array<OscData*, 3> oscillators {
-                &v->getOscillator1(), &v->getOscillator2(), &v->getOscillator3()
-            };
-
-            for (size_t o = 0; o < oscillators.size(); ++o)
-            {
-                if (! oscEnabledFlags[o])
-                    continue;
-                auto* osc = oscillators[o];
-                const auto type = static_cast<OscType>(oscTypes[o]);
-                osc->setOscType(type);
-                osc->setStereoWidth(oscStereoWidths[o]);
-                osc->setPitch(oscPitchTotals[o]);
-                osc->setPhaseDegrees(oscillatorPhases[o]);
-                osc->setPhaseRandom(oscillatorPhaseRandom[o]);
-                osc->setUnisonVoices(oscillatorUnisonVoices[o]);
-                osc->setUnisonDetune(oscillatorUnisonDetune[o]);
-
-                if (type == OscType::Analog)
-                {
-                    osc->setWaveType(static_cast<WaveType>(oscWaveTypes[o]));
-                    osc->setPWMWidth(oscPwmWidths[o]);
-                    osc->setSyncRatio(oscillatorSyncRatios[o]);
-                }
-                else if (type == OscType::FM)
-                {
-                    osc->setFmParams(oscFmDepths[o], oscFmFreqs[o]);
-                    osc->setFmRatioChoice(oscFmRatios[o]);
-                }
-                else if (type == OscType::Wavetable)
-                {
-                    osc->setWavetableParams(oscillatorWtTables[o],
-                                            oscillatorWtPos[o],
-                                            oscillatorWtWarpModes[o],
-                                            oscillatorWtWarp[o]);
-                }
-                else if (type == OscType::Noise)
-                {
-                    osc->setNoiseType(oscNoiseTypes[o]);
-                }
-                else if (type == OscType::Sub)
-                {
-                    osc->setSubParams(oscSubShapes[o], oscSubDrives[o]);
-                }
-                else if (type == OscType::Sample)
-                {
-                    osc->setSampleParams((int) o, oscSampleIndices[o], oscSampleLoops[o],
-                                         oscSampleStarts[o], oscSampleRevs[o]);
-                }
-            }
-        }
-    }
-
-    // Level taps for the signal-flow view: the voices measure their stages only while a view asks for it
-    const bool tapsWanted = signalTapsWanted.load(std::memory_order_relaxed);
-    if (tapsWanted || voiceTapsOn)
-    {
-        for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
-            if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex)))
-                voice->setStageTaps(tapsWanted);
-        voiceTapsOn = tapsWanted;
-    }
-
-    synth.renderNextBlock(buffer, midiMessages, 0, buffer.getNumSamples());
-
-    if (tapsWanted)
-    {
-        SynthVoice::StageTaps sum;
-        for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
-            if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex)))
-            {
-                const auto& taps = voice->getStageTaps();
-                // Voices add up as uncorrelated signals: root of the summed squares of their peaks
-                const auto add = [](float& total, float peak) { total += peak * peak; };
-                for (size_t osc = 0; osc < sum.osc.size(); ++osc)
-                    add(sum.osc[osc], taps.osc[osc]);
-                add(sum.drive, taps.drive);
-                add(sum.filter1In, taps.filter1In);   add(sum.filter1Out, taps.filter1Out);
-                add(sum.filter2In, taps.filter2In);   add(sum.filter2Out, taps.filter2Out);
-                add(sum.ampIn, taps.ampIn);           add(sum.ampOut, taps.ampOut);
-            }
-        for (auto& osc : sum.osc)
-            osc = std::sqrt(osc);
-        for (float* total : { &sum.drive, &sum.filter1In, &sum.filter1Out, &sum.filter2In, &sum.filter2Out, &sum.ampIn, &sum.ampOut })
-            *total = std::sqrt(*total);
-        const int tapSamples = buffer.getNumSamples();
-        for (int osc = 0; osc < 3; ++osc)
-            publishSignalTap(tapOsc1 + osc, sum.osc[(size_t) osc], tapSamples);
-        publishSignalTap(tapDrive, sum.drive, tapSamples);
-        publishSignalTap(tapFilter1In, sum.filter1In, tapSamples);   publishSignalTap(tapFilter1Out, sum.filter1Out, tapSamples);
-        publishSignalTap(tapFilter2In, sum.filter2In, tapSamples);   publishSignalTap(tapFilter2Out, sum.filter2Out, tapSamples);
-        publishSignalTap(tapAmpIn, sum.ampIn, tapSamples);           publishSignalTap(tapAmpOut, sum.ampOut, tapSamples);
-    }
-
     // The FX-Sequencer, with its input and output level for the signal-flow view
     const FxChain::Params* sequencerRackParams = nullptr;   // bank A settings for the FX-Seq effect rows, set once read
     const auto runSequencer = [&](juce::AudioBuffer<float>& target)
@@ -5896,99 +5578,6 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
     const bool parallelSequencer = signalRouting == 3 && glitchParams.enabled
         && buffer.getNumSamples() <= sequencerLayer.getNumSamples()
         && buffer.getNumChannels() <= sequencerLayer.getNumChannels();
-    float cutoff1Sum = 0.0f;
-    float cutoff2Sum = 0.0f;
-    std::array<float, (size_t) ModulationMatrix::Source::count> modulationSourceSums {};
-    SynthVoice::GlobalModValues globalModSum {};
-    std::array<float, ModulationMatrix::parameterDestinationCount> parameterModSum {};
-    float latestLfo1Phase = 0.0f;
-    float latestLfo2Phase = 0.0f;
-    int latestStepIndex = 0;
-    int activeVoiceCount = 0;
-
-    for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
-    {
-        if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex));
-            voice != nullptr && voice->isVoiceActive())
-        {
-            if (voice->consumeNoteStarted())
-            {
-                visualLastNote.store(voice->getCurrentMidiNote(), std::memory_order_relaxed);
-                visualNoteStartSerial.fetch_add(1, std::memory_order_relaxed);
-            }
-            cutoff1Sum += voice->getVisualFilterCutoffHz(0);
-            cutoff2Sum += voice->getVisualFilterCutoffHz(1);
-            latestLfo1Phase = voice->getVisualLfoPhase(0);
-            latestLfo2Phase = voice->getVisualLfoPhase(1);
-            latestStepIndex = voice->getVisualStepLfoIndex();
-
-            // Shared (not per-voice) targets take the strongest voice's modulation, not the mean: with the
-            // mean, every voice still releasing (its envelopes near zero) pulled the movement down to a sliver
-            const auto strongest = [](float& kept, float candidate) noexcept
-            {
-                if (std::abs(candidate) > std::abs(kept))
-                    kept = candidate;
-            };
-            const auto gMod = voice->getLastGlobalModValues();
-            strongest(globalModSum.fxDistMix,   gMod.fxDistMix);
-            strongest(globalModSum.fxChorusMix, gMod.fxChorusMix);
-            strongest(globalModSum.fxDelayMix,  gMod.fxDelayMix);
-            strongest(globalModSum.fxReverbMix, gMod.fxReverbMix);
-            strongest(globalModSum.masterPan,   gMod.masterPan);
-
-            const auto& voiceParameterMod = voice->getParameterModulation();
-            for (size_t index = 0; index < parameterModSum.size(); ++index)
-                strongest(parameterModSum[index], voiceParameterMod[index]);
-
-            for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
-                strongest(modulationSourceSums[(size_t) source], voice->getVisualModulationSourceValue(source));
-
-            ++activeVoiceCount;
-        }
-    }
-
-    // Advance the continuous global FREE-mode LFO clocks by one block (runs even with 0 active voices!)
-    advanceFreeLfoClocks(blockParameters, buffer.getNumSamples(), hostPpq, hostPlaying);
-
-    activeVoiceCountAtomic.store(activeVoiceCount);
-
-    SynthVoice::GlobalModValues avgGlobalMod {};
-    if (activeVoiceCount > 0)
-    {
-        const float invVoices = 1.0f / (float) activeVoiceCount;
-        visualFilterCutoff1Hz.store(cutoff1Sum * invVoices);
-        visualFilterCutoff2Hz.store(cutoff2Sum * invVoices);
-        visualLfo1Phase.store(latestLfo1Phase);
-        visualLfo2Phase.store(latestLfo2Phase);
-        visualStepLfoIndex.store(latestStepIndex);
-
-        avgGlobalMod = globalModSum;   // already the strongest voice's values
-        for (size_t index = 0; index < parameterModSum.size(); ++index)
-            parameterModulation[index] = parameterModSum[index];
-
-        for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
-            visualModulationSources[(size_t) source].store(modulationSourceSums[(size_t) source]);
-    }
-    else
-    {
-        visualFilterCutoff1Hz.store(std::numeric_limits<float>::quiet_NaN());
-        visualFilterCutoff2Hz.store(std::numeric_limits<float>::quiet_NaN());
-        // Keep FREE-mode LFO playheads visibly gliding even when no voices are held
-        if (parameterValue("LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
-            visualLfo1Phase.store((float) std::fmod(globalFreeLfo.lfo1Phase + (double) (parameterValue("LFO_PHASE", 0.0f) / 360.0f), 1.0));
-        if (parameterValue("LFO2_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO2_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
-            visualLfo2Phase.store((float) std::fmod(globalFreeLfo.lfo2Phase + (double) (parameterValue("LFO2_PHASE", 0.0f) / 360.0f), 1.0));
-        if (parameterValue("STEP_LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("STEP_LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
-            visualStepLfoIndex.store(globalFreeLfo.stepIndex);
-        parameterModulation.fill(0.0f);
-
-        for (auto& source : visualModulationSources)
-            source.store(0.0f);
-        visualModulationSources[(size_t) ModulationMatrix::Source::pitchBend].store(
-            visualPitchWheel.load(std::memory_order_relaxed));
-        visualModulationSources[(size_t) ModulationMatrix::Source::modWheel].store(
-            visualModWheel.load(std::memory_order_relaxed) * parameterCache.get("MOD_WHEEL_DEPTH", 1.0f));
-    }
 
     // Master FX Rack (Distortion -> Chorus -> Delay -> Reverb -> Soft Limiter)
     // The rack has two banks of every effect: bank A reads the FX_ parameters (and their matrix
@@ -6498,8 +6087,441 @@ void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
             runRack(buffer, FxChain::Stage::all);
         }
     }
+    return fxParams.limiterEnable;
+}
+
+// What the active voices report after rendering: summed or latest for the displays, the strongest voice's
+// modulation for the shared targets
+SkiftAudioProcessor::VoiceSums SkiftAudioProcessor::sumActiveVoices()
+{
+    VoiceSums sums;
+    for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
+    {
+        if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex));
+            voice != nullptr && voice->isVoiceActive())
+        {
+            if (voice->consumeNoteStarted())
+            {
+                visualLastNote.store(voice->getCurrentMidiNote(), std::memory_order_relaxed);
+                visualNoteStartSerial.fetch_add(1, std::memory_order_relaxed);
+            }
+            sums.cutoff1Sum += voice->getVisualFilterCutoffHz(0);
+            sums.cutoff2Sum += voice->getVisualFilterCutoffHz(1);
+            sums.latestLfo1Phase = voice->getVisualLfoPhase(0);
+            sums.latestLfo2Phase = voice->getVisualLfoPhase(1);
+            sums.latestStepIndex = voice->getVisualStepLfoIndex();
+
+            // Shared (not per-voice) targets take the strongest voice's modulation, not the mean: with the
+            // mean, every voice still releasing (its envelopes near zero) pulled the movement down to a sliver
+            const auto strongest = [](float& kept, float candidate) noexcept
+            {
+                if (std::abs(candidate) > std::abs(kept))
+                    kept = candidate;
+            };
+            const auto gMod = voice->getLastGlobalModValues();
+            strongest(sums.globalModSum.fxDistMix,   gMod.fxDistMix);
+            strongest(sums.globalModSum.fxChorusMix, gMod.fxChorusMix);
+            strongest(sums.globalModSum.fxDelayMix,  gMod.fxDelayMix);
+            strongest(sums.globalModSum.fxReverbMix, gMod.fxReverbMix);
+            strongest(sums.globalModSum.masterPan,   gMod.masterPan);
+
+            const auto& voiceParameterMod = voice->getParameterModulation();
+            for (size_t index = 0; index < sums.parameterModSum.size(); ++index)
+                strongest(sums.parameterModSum[index], voiceParameterMod[index]);
+
+            for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
+                strongest(sums.modulationSourceSums[(size_t) source], voice->getVisualModulationSourceValue(source));
+
+            ++sums.activeVoiceCount;
+        }
+    }
+    return sums;
+}
+
+// Publishes the voices' state to the displays and keeps their matrix modulation for the next block's
+// parameter reads. Returns the modulation of the shared targets, which the FX rack and the master output use.
+SynthVoice::GlobalModValues SkiftAudioProcessor::publishVoiceState(const VoiceSums& sums,
+                                                                   const BlockParameters& blockParameters)
+{
+    const auto parameterValue = [&blockParameters](const char* id, float fallback) { return blockParameters.value(id, fallback); };
+    activeVoiceCountAtomic.store(sums.activeVoiceCount);
+
+    SynthVoice::GlobalModValues avgGlobalMod {};
+    if (sums.activeVoiceCount > 0)
+    {
+        const float invVoices = 1.0f / (float) sums.activeVoiceCount;
+        visualFilterCutoff1Hz.store(sums.cutoff1Sum * invVoices);
+        visualFilterCutoff2Hz.store(sums.cutoff2Sum * invVoices);
+        visualLfo1Phase.store(sums.latestLfo1Phase);
+        visualLfo2Phase.store(sums.latestLfo2Phase);
+        visualStepLfoIndex.store(sums.latestStepIndex);
+
+        avgGlobalMod = sums.globalModSum;   // already the strongest voice's values
+        for (size_t index = 0; index < sums.parameterModSum.size(); ++index)
+            parameterModulation[index] = sums.parameterModSum[index];
+
+        for (int source = 0; source < (int) ModulationMatrix::Source::count; ++source)
+            visualModulationSources[(size_t) source].store(sums.modulationSourceSums[(size_t) source]);
+    }
+    else
+    {
+        visualFilterCutoff1Hz.store(std::numeric_limits<float>::quiet_NaN());
+        visualFilterCutoff2Hz.store(std::numeric_limits<float>::quiet_NaN());
+        // Keep FREE-mode LFO playheads visibly gliding even when no voices are held
+        if (parameterValue("LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
+            visualLfo1Phase.store((float) std::fmod(globalFreeLfo.lfo1Phase + (double) (parameterValue("LFO_PHASE", 0.0f) / 360.0f), 1.0));
+        if (parameterValue("LFO2_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("LFO2_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
+            visualLfo2Phase.store((float) std::fmod(globalFreeLfo.lfo2Phase + (double) (parameterValue("LFO2_PHASE", 0.0f) / 360.0f), 1.0));
+        if (parameterValue("STEP_LFO_ENABLE", 0.0f) >= 0.5f && (int) parameterValue("STEP_LFO_MODE", 0.0f) == (int) LfoData::TriggerMode::free)
+            visualStepLfoIndex.store(globalFreeLfo.stepIndex);
+        parameterModulation.fill(0.0f);
+
+        for (auto& source : visualModulationSources)
+            source.store(0.0f);
+        visualModulationSources[(size_t) ModulationMatrix::Source::pitchBend].store(
+            visualPitchWheel.load(std::memory_order_relaxed));
+        visualModulationSources[(size_t) ModulationMatrix::Source::modWheel].store(
+            visualModWheel.load(std::memory_order_relaxed) * parameterCache.get("MOD_WHEEL_DEPTH", 1.0f));
+    }
+    return avgGlobalMod;
+}
+
+void SkiftAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midiMessages)
+{
+    juce::ScopedNoDenormals noDenormals;
+    auto totalNumInputChannels = getTotalNumInputChannels();
+    auto totalNumOutputChannels = getTotalNumOutputChannels();
+
+    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
+        buffer.clear(i, 0, buffer.getNumSamples());
+
+    // MIDI in: the host's transport, the voice setup, and the MIDI the voices will play
+    const auto transport = readHostTransport();
+    const double hostPpq = transport.ppq;
+    const bool hostPlaying = transport.playing;
+    prepareMidiInput(midiMessages, buffer.getNumSamples());
+
+    // 1. Load Enable States
+    // Note: We use the safe '?' operator check on the FM parameters below, but assume these core parameters exist.
+    bool osc1On = (bool)parameterCache.find("OSC1_ENABLE")->load();
+    bool osc2On = (bool)parameterCache.find("OSC2_ENABLE")->load();
+    bool osc3On = (bool)parameterCache.find("OSC3_ENABLE")->load();
+
+    // 2. Load Oscillator Types (1=Analog, 2=FM, 3=Noise)
+    int osc1Type = (int)parameterCache.find("OSC1TYPE")->load();
+    int osc2Type = (int)parameterCache.find("OSC2TYPE")->load();
+    int osc3Type = (int)parameterCache.find("OSC3TYPE")->load();
+
+    // 3. Load Wave Types (0=Sine, 1=Saw, 2=Square - depends on your enum mapping)
+    // Using 0-based index from AudioParameterChoice
+    int osc1WaveType = (int)parameterCache.find("OSC1_WAVETYPE")->load();
+    int osc2WaveType = (int)parameterCache.find("OSC2_WAVETYPE")->load();
+    int osc3WaveType = (int)parameterCache.find("OSC3_WAVETYPE")->load();
+
+    // 4. Load unique FM parameters safely.
+    float osc1_fmDepth = parameterCache.find("OSC1_FMDEPTH") ? parameterCache.find("OSC1_FMDEPTH")->load() : 0.0f;
+    float osc1_fmFreq = parameterCache.find("OSC1_FMFREQ") ? parameterCache.find("OSC1_FMFREQ")->load() : 0.0f;
+
+    float osc2_fmDepth = parameterCache.find("OSC2_FMDEPTH") ? parameterCache.find("OSC2_FMDEPTH")->load() : 0.0f;
+    float osc2_fmFreq = parameterCache.find("OSC2_FMFREQ") ? parameterCache.find("OSC2_FMFREQ")->load() : 0.0f;
+
+    float osc3_fmDepth = parameterCache.find("OSC3_FMDEPTH") ? parameterCache.find("OSC3_FMDEPTH")->load() : 0.0f;
+    float osc3_fmFreq = parameterCache.find("OSC3_FMFREQ") ? parameterCache.find("OSC3_FMFREQ")->load() : 0.0f;
+
+    float osc1_pwmWidth = parameterCache.find("OSC1_PWM_WIDTH")->load();
+    float osc2_pwmWidth = parameterCache.find("OSC2_PWM_WIDTH")->load();
+    float osc3_pwmWidth = parameterCache.find("OSC3_PWM_WIDTH")->load();
+
+    // Matrix routes onto FX / FX-Seq knobs replace the stored value (readBlockParameters)
+    const auto blockParameters = readBlockParameters();
+    const auto parameterValue = [&blockParameters](const char* id, float fallback) { return blockParameters.value(id, fallback); };
+    const auto syncRatioFromChoice = [](int choice)
+    {
+        static constexpr std::array<float, 6> ratios { 1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f };
+        return ratios[(size_t) juce::jlimit(0, (int) ratios.size() - 1, choice)];
+    };
+
+    const std::array<float, 3> oscillatorPhases {
+        parameterValue("OSC1_PHASE", 0.0f),
+        parameterValue("OSC2_PHASE", 0.0f),
+        parameterValue("OSC3_PHASE", 0.0f)
+    };
+    const std::array<float, 3> oscillatorPhaseRandom {
+        parameterValue("OSC1_PHASE_RANDOM", 0.0f),
+        parameterValue("OSC2_PHASE_RANDOM", 0.0f),
+        parameterValue("OSC3_PHASE_RANDOM", 0.0f)
+    };
+    const std::array<int, 3> oscillatorUnisonVoices {
+        OscData::unisonVoicesForChoice((int) parameterValue("OSC1_UNISON_VOICES", 0.0f)),
+        OscData::unisonVoicesForChoice((int) parameterValue("OSC2_UNISON_VOICES", 0.0f)),
+        OscData::unisonVoicesForChoice((int) parameterValue("OSC3_UNISON_VOICES", 0.0f))
+    };
+    const std::array<float, 3> oscillatorUnisonDetune {
+        parameterValue("OSC1_UNISON_DETUNE", 0.0f),
+        parameterValue("OSC2_UNISON_DETUNE", 0.0f),
+        parameterValue("OSC3_UNISON_DETUNE", 0.0f)
+    };
+    const std::array<float, 3> oscillatorSyncRatios {
+        syncRatioFromChoice((int) parameterValue("OSC1_SYNC_RATIO", 0.0f)),
+        syncRatioFromChoice((int) parameterValue("OSC2_SYNC_RATIO", 0.0f)),
+        syncRatioFromChoice((int) parameterValue("OSC3_SYNC_RATIO", 0.0f))
+    };
+    const std::array<int, 3> oscillatorWtTables {
+        (int) parameterValue("OSC1_WT_TABLE", 0.0f),
+        (int) parameterValue("OSC2_WT_TABLE", 0.0f),
+        (int) parameterValue("OSC3_WT_TABLE", 0.0f)
+    };
+    const std::array<float, 3> oscillatorWtPos {
+        parameterValue("OSC1_WT_POS", 0.0f),
+        parameterValue("OSC2_WT_POS", 0.0f),
+        parameterValue("OSC3_WT_POS", 0.0f)
+    };
+    const std::array<WavetableBank::WarpMode, 3> oscillatorWtWarpModes {
+        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC1_WT_WARP_MODE", 0.0f))),
+        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC2_WT_WARP_MODE", 0.0f))),
+        static_cast<WavetableBank::WarpMode>(juce::jlimit(0, (int) WavetableBank::WarpMode::count - 1, (int) parameterValue("OSC3_WT_WARP_MODE", 0.0f)))
+    };
+    const std::array<float, 3> oscillatorWtWarp {
+        parameterValue("OSC1_WT_WARP", 0.0f),
+        parameterValue("OSC2_WT_WARP", 0.0f),
+        parameterValue("OSC3_WT_WARP", 0.0f)
+    };
+
+    // FX-SEQ: its settings, then its clock, before the voices render
+    const auto glitchParams = readFxSeqParams(blockParameters);
+    startFxSeqBlock(glitchParams, midiMessages, buffer.getNumSamples(), hostPpq, hostPlaying);
+
+    // Envelope settings are read once per block and shared by every voice.
+    // Each segment bends by the envelope's master CURVE plus that segment's own offset.
+    std::array<AdsrData::Settings, SynthVoice::numEnvelopes> envelopeSettings;
+    {
+        static const std::array<const char*, SynthVoice::numEnvelopes> prefixes { "AMP", "FILT", "MOD", "MOD2", "MOD3", "FILT2" };
+        for (size_t e = 0; e < prefixes.size(); ++e)
+        {
+            // The ids are built once; joining strings here cost an allocation per read, every block
+            static const std::array<const char*, 9> suffixes { "_ENV_CURVE", "_ATTACK", "_HOLD", "_DECAY", "_SUSTAIN", "_RELEASE",
+                                                               "_ENV_ACURVE", "_ENV_DCURVE", "_ENV_RCURVE" };
+            static const auto ids = []
+            {
+                std::array<std::array<juce::String, 10>, SynthVoice::numEnvelopes> built;
+                for (size_t envelope = 0; envelope < built.size(); ++envelope)
+                {
+                    for (size_t index = 0; index < suffixes.size(); ++index)
+                        built[envelope][index] = juce::String(prefixes[envelope]) + suffixes[index];
+                    built[envelope][9] = juce::String(prefixes[envelope]) + "_ENV_MODE";
+                }
+                return built;
+            }();
+            const auto value = [&](const char* suffix, float fallback)
+            {
+                for (size_t index = 0; index < suffixes.size(); ++index)
+                    if (std::strcmp(suffixes[index], suffix) == 0)
+                        return parameterValue(ids[e][index].toRawUTF8(), fallback);
+                return parameterValue(ids[e][9].toRawUTF8(), fallback);
+            };
+            auto& settings = envelopeSettings[e];
+            const float masterCurve = value("_ENV_CURVE", 0.0f);
+            settings.attack  = value("_ATTACK", 0.005f);
+            settings.hold    = value("_HOLD", 0.0f);
+            settings.decay   = value("_DECAY", 0.18f);
+            settings.sustain = value("_SUSTAIN", 1.0f);
+            settings.release = value("_RELEASE", 0.1f);
+            settings.attackCurve  = masterCurve + value("_ENV_ACURVE", 0.0f);
+            settings.decayCurve   = masterCurve + value("_ENV_DCURVE", 0.0f);
+            settings.releaseCurve = masterCurve + value("_ENV_RCURVE", 0.0f);
+            settings.mode = (int) value("_ENV_MODE", 0.0f);
+        }
+    }
+
+    updateMacroAutomation(buffer.getNumSamples(), hostPpq, hostPlaying);
+
+    // Per-sample pitch offset for the voices: FX-Sequencer melody / tune / bend plus the arp pattern's bend
+    const float* voicePitchMod = glitchStep.isPitchModActive() ? glitchStep.getPitchOffsetBuffer() : nullptr;
+    if (arpBendActive && (int) combinedPitchBuffer.size() >= buffer.getNumSamples())
+    {
+        for (int n = 0; n < buffer.getNumSamples(); ++n)
+            combinedPitchBuffer[(size_t) n] = arpBendBuffer[(size_t) n] + (voicePitchMod != nullptr ? voicePitchMod[n] : 0.0f);
+        voicePitchMod = combinedPitchBuffer.data();
+    }
+
+    // Hoist per-block oscillator parameters ONCE outside the 16-voice loop (avoids 16x redundant hash lookups)
+    const std::array<int, 3> oscTypes { osc1Type, osc2Type, osc3Type };
+    const std::array<int, 3> oscWaveTypes { osc1WaveType, osc2WaveType, osc3WaveType };
+    const std::array<bool, 3> oscEnabledFlags { osc1On, osc2On, osc3On };
+    const std::array<float, 3> oscFmDepths { osc1_fmDepth, osc2_fmDepth, osc3_fmDepth };
+    const std::array<float, 3> oscFmFreqs { osc1_fmFreq, osc2_fmFreq, osc3_fmFreq };
+    const std::array<float, 3> oscPwmWidths { osc1_pwmWidth, osc2_pwmWidth, osc3_pwmWidth };
+    const std::array<int, 3> oscFmRatios {
+        osc1Type == (int) OscType::FM ? (int) parameterValue("OSC1_FM_RATIO", 0.0f) : 0,
+        osc2Type == (int) OscType::FM ? (int) parameterValue("OSC2_FM_RATIO", 0.0f) : 0,
+        osc3Type == (int) OscType::FM ? (int) parameterValue("OSC3_FM_RATIO", 0.0f) : 0
+    };
+    const std::array<float, 3> oscStereoWidths {
+        parameterValue("OSC1_STEREO_WIDTH", 0.0f),
+        parameterValue("OSC2_STEREO_WIDTH", 0.0f),
+        parameterValue("OSC3_STEREO_WIDTH", 0.0f)
+    };
+    const std::array<float, 3> oscPitchTotals {
+        parameterValue("OSC1_PITCH", 0.0f) + parameterValue("OSC1_FINE", 0.0f),
+        parameterValue("OSC2_PITCH", 0.0f) + parameterValue("OSC2_FINE", 0.0f),
+        parameterValue("OSC3_PITCH", 0.0f) + parameterValue("OSC3_FINE", 0.0f)
+    };
+    const std::array<int, 3> oscNoiseTypes {
+        osc1Type == (int) OscType::Noise ? (int) parameterValue("OSC1_NOISE_TYPE", 0.0f) : 0,
+        osc2Type == (int) OscType::Noise ? (int) parameterValue("OSC2_NOISE_TYPE", 0.0f) : 0,
+        osc3Type == (int) OscType::Noise ? (int) parameterValue("OSC3_NOISE_TYPE", 0.0f) : 0
+    };
+    const std::array<int, 3> oscSubShapes {
+        osc1Type == (int) OscType::Sub ? (int) parameterValue("OSC1_SUB_SHAPE", 0.0f) : 0,
+        osc2Type == (int) OscType::Sub ? (int) parameterValue("OSC2_SUB_SHAPE", 0.0f) : 0,
+        osc3Type == (int) OscType::Sub ? (int) parameterValue("OSC3_SUB_SHAPE", 0.0f) : 0
+    };
+    const std::array<float, 3> oscSubDrives {
+        osc1Type == (int) OscType::Sub ? parameterValue("OSC1_SUB_DRIVE", 0.15f) : 0.15f,
+        osc2Type == (int) OscType::Sub ? parameterValue("OSC2_SUB_DRIVE", 0.15f) : 0.15f,
+        osc3Type == (int) OscType::Sub ? parameterValue("OSC3_SUB_DRIVE", 0.15f) : 0.15f
+    };
+    const std::array<int, 3> oscSampleIndices {
+        osc1Type == (int) OscType::Sample ? (int) parameterValue("OSC1_SAMPLE_INDEX", 0.0f) : 0,
+        osc2Type == (int) OscType::Sample ? (int) parameterValue("OSC2_SAMPLE_INDEX", 0.0f) : 0,
+        osc3Type == (int) OscType::Sample ? (int) parameterValue("OSC3_SAMPLE_INDEX", 0.0f) : 0
+    };
+    const std::array<bool, 3> oscSampleLoops {
+        osc1Type == (int) OscType::Sample && parameterValue("OSC1_SAMPLE_LOOP", 0.0f) >= 0.5f,
+        osc2Type == (int) OscType::Sample && parameterValue("OSC2_SAMPLE_LOOP", 0.0f) >= 0.5f,
+        osc3Type == (int) OscType::Sample && parameterValue("OSC3_SAMPLE_LOOP", 0.0f) >= 0.5f
+    };
+    const std::array<float, 3> oscSampleStarts {
+        osc1Type == (int) OscType::Sample ? parameterValue("OSC1_SAMPLE_START", 0.0f) : 0.0f,
+        osc2Type == (int) OscType::Sample ? parameterValue("OSC2_SAMPLE_START", 0.0f) : 0.0f,
+        osc3Type == (int) OscType::Sample ? parameterValue("OSC3_SAMPLE_START", 0.0f) : 0.0f
+    };
+    const std::array<bool, 3> oscSampleRevs {
+        osc1Type == (int) OscType::Sample && parameterValue("OSC1_SAMPLE_REVERSE", 0.0f) >= 0.5f,
+        osc2Type == (int) OscType::Sample && parameterValue("OSC2_SAMPLE_REVERSE", 0.0f) >= 0.5f,
+        osc3Type == (int) OscType::Sample && parameterValue("OSC3_SAMPLE_REVERSE", 0.0f) >= 0.5f
+    };
+
+    for (int i = 0; i < synth.getNumVoices(); ++i)
+    {
+        if (auto *v = dynamic_cast<SynthVoice *>(synth.getVoice(i)))
+        {
+            v->setHostTransport(lastKnownArpBpm, hostPpq, hostPlaying);
+            v->setGlobalFreeLfoState(globalFreeLfo);
+            v->setGlitchPitchMod(voicePitchMod, buffer.getNumSamples());
+            v->setMacroOverrides(macroAutomation);
+
+            v->applyEnvelopeSettings(envelopeSettings);
+
+            v->setOsc1Enabled(osc1On);
+            v->setOsc2Enabled(osc2On);
+            v->setOsc3Enabled(osc3On);
+
+            std::array<OscData*, 3> oscillators {
+                &v->getOscillator1(), &v->getOscillator2(), &v->getOscillator3()
+            };
+
+            for (size_t o = 0; o < oscillators.size(); ++o)
+            {
+                if (! oscEnabledFlags[o])
+                    continue;
+                auto* osc = oscillators[o];
+                const auto type = static_cast<OscType>(oscTypes[o]);
+                osc->setOscType(type);
+                osc->setStereoWidth(oscStereoWidths[o]);
+                osc->setPitch(oscPitchTotals[o]);
+                osc->setPhaseDegrees(oscillatorPhases[o]);
+                osc->setPhaseRandom(oscillatorPhaseRandom[o]);
+                osc->setUnisonVoices(oscillatorUnisonVoices[o]);
+                osc->setUnisonDetune(oscillatorUnisonDetune[o]);
+
+                if (type == OscType::Analog)
+                {
+                    osc->setWaveType(static_cast<WaveType>(oscWaveTypes[o]));
+                    osc->setPWMWidth(oscPwmWidths[o]);
+                    osc->setSyncRatio(oscillatorSyncRatios[o]);
+                }
+                else if (type == OscType::FM)
+                {
+                    osc->setFmParams(oscFmDepths[o], oscFmFreqs[o]);
+                    osc->setFmRatioChoice(oscFmRatios[o]);
+                }
+                else if (type == OscType::Wavetable)
+                {
+                    osc->setWavetableParams(oscillatorWtTables[o],
+                                            oscillatorWtPos[o],
+                                            oscillatorWtWarpModes[o],
+                                            oscillatorWtWarp[o]);
+                }
+                else if (type == OscType::Noise)
+                {
+                    osc->setNoiseType(oscNoiseTypes[o]);
+                }
+                else if (type == OscType::Sub)
+                {
+                    osc->setSubParams(oscSubShapes[o], oscSubDrives[o]);
+                }
+                else if (type == OscType::Sample)
+                {
+                    osc->setSampleParams((int) o, oscSampleIndices[o], oscSampleLoops[o],
+                                         oscSampleStarts[o], oscSampleRevs[o]);
+                }
+            }
+        }
+    }
+
+    // Level taps for the signal-flow view: the voices measure their stages only while a view asks for it
+    const bool tapsWanted = signalTapsWanted.load(std::memory_order_relaxed);
+    if (tapsWanted || voiceTapsOn)
+    {
+        for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
+            if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex)))
+                voice->setStageTaps(tapsWanted);
+        voiceTapsOn = tapsWanted;
+    }
+
+    synth.renderNextBlock(buffer, midiMessages, 0, buffer.getNumSamples());
+
+    if (tapsWanted)
+    {
+        SynthVoice::StageTaps sum;
+        for (int voiceIndex = 0; voiceIndex < synth.getNumVoices(); ++voiceIndex)
+            if (auto* voice = dynamic_cast<SynthVoice*>(synth.getVoice(voiceIndex)))
+            {
+                const auto& taps = voice->getStageTaps();
+                // Voices add up as uncorrelated signals: root of the summed squares of their peaks
+                const auto add = [](float& total, float peak) { total += peak * peak; };
+                for (size_t osc = 0; osc < sum.osc.size(); ++osc)
+                    add(sum.osc[osc], taps.osc[osc]);
+                add(sum.drive, taps.drive);
+                add(sum.filter1In, taps.filter1In);   add(sum.filter1Out, taps.filter1Out);
+                add(sum.filter2In, taps.filter2In);   add(sum.filter2Out, taps.filter2Out);
+                add(sum.ampIn, taps.ampIn);           add(sum.ampOut, taps.ampOut);
+            }
+        for (auto& osc : sum.osc)
+            osc = std::sqrt(osc);
+        for (float* total : { &sum.drive, &sum.filter1In, &sum.filter1Out, &sum.filter2In, &sum.filter2Out, &sum.ampIn, &sum.ampOut })
+            *total = std::sqrt(*total);
+        const int tapSamples = buffer.getNumSamples();
+        for (int osc = 0; osc < 3; ++osc)
+            publishSignalTap(tapOsc1 + osc, sum.osc[(size_t) osc], tapSamples);
+        publishSignalTap(tapDrive, sum.drive, tapSamples);
+        publishSignalTap(tapFilter1In, sum.filter1In, tapSamples);   publishSignalTap(tapFilter1Out, sum.filter1Out, tapSamples);
+        publishSignalTap(tapFilter2In, sum.filter2In, tapSamples);   publishSignalTap(tapFilter2Out, sum.filter2Out, tapSamples);
+        publishSignalTap(tapAmpIn, sum.ampIn, tapSamples);           publishSignalTap(tapAmpOut, sum.ampOut, tapSamples);
+    }
+
+    const auto voiceSums = sumActiveVoices();
+
+    // Advance the continuous global FREE-mode LFO clocks by one block (runs even with 0 active voices!)
+    advanceFreeLfoClocks(blockParameters, buffer.getNumSamples(), hostPpq, hostPlaying);
+
+    const auto avgGlobalMod = publishVoiceState(voiceSums, blockParameters);
+
+    // The FX rack, with the FX-SEQ where the routing places it
+    const bool limiterEnable = processFxRack(buffer, blockParameters, glitchParams, avgGlobalMod, tapsWanted);
     processMasterOutput(buffer, avgGlobalMod.masterPan);
-    fxChains[0].processMasterLimiter(buffer, fxParams.limiterEnable);
+    fxChains[0].processMasterLimiter(buffer, limiterEnable);
 
     publishOutput(buffer);
 }
