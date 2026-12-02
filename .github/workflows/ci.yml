@@ -85,7 +85,7 @@ jobs:
           -DSKIFT_BUILD_TESTS=ON
 
       - name: Build VST3, AU, standalone and the checks
-        run: cmake --build build --target SKIFT_VST3 SKIFT_AU SKIFT_Standalone PresetCheck SeqClipCheck SeqTrace
+        run: cmake --build build --target SKIFT_VST3 SKIFT_AU SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck SeqTrace
 
       - name: Run the checks
         run: ctest --test-dir build --output-on-failure --parallel 4

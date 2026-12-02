@@ -16,8 +16,9 @@ says why.
 - **Every pull request that changes code or the build is built and checked by CI**
   (`.github/workflows/ci.yml`). macOS builds VST3, AU and the standalone app, Windows builds VST3 and
   the standalone app, and both run the checks with `ctest`: `PresetCheck` plays every factory preset,
-  split in four parts, and `SeqClipCheck` covers the SEQ clip. Before this, only one Mac could run the
-  checks, so a pull request could not show that it broke nothing.
+  split in four parts, `SeqClipCheck` covers the SEQ clip, and `SessionCheck` feeds damaged sessions
+  and preset files. Before this, only one Mac could run the checks, so a pull request could not show
+  that it broke nothing.
 - **Changes that only touch text are not built**: docs, the site, Markdown files, the licence and the
   issue forms cannot change the plugin, so CI skips the builds instead of making them wait about 15
   minutes. The `CI result` job reports on every pull request either way, so it is the one check `main`
