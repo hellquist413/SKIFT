@@ -50,6 +50,10 @@ always point at the newest release:
    Tests/run_preset_check.sh build-dev
    ```
 
+   Then play the build in a host. Everything merged since the last tag has only been through CI,
+   which checks that the presets sound but not how they sound, so listen to the presets and
+   features those changes touched.
+
 4. Commit both on `main`, push, then tag that commit and push the tag:
 
    ```bash

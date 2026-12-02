@@ -8,6 +8,11 @@ says why.
 
 - **Every change goes through a pull request against `main` in this repository**, the maintainer's
   own included, so all changes are reviewed and checked the same way.
+- **`main` is the development branch, and a release is tested before it is tagged.** A pull request
+  is merged once CI is green. Nothing on `main` reaches users until a version tag is pushed (only
+  `site/` is published straight from `main`), so the build is played in a host before tagging, not
+  before each merge. A separate development branch would only mean merging each change twice for
+  the same check.
 - **Every pull request that changes code or the build is built and checked by CI**
   (`.github/workflows/ci.yml`). macOS builds VST3, AU and the standalone app, Windows builds VST3 and
   the standalone app, and both run the checks with `ctest`: `PresetCheck` plays every factory preset,
