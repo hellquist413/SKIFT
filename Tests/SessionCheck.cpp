@@ -11,6 +11,7 @@
 #include "PluginProcessor.h"
 #include <cmath>
 #include <functional>
+#include <memory>
 
 namespace
 {
@@ -225,7 +226,9 @@ void checkSession(SessionCase& session, juce::Random& rng, const juce::File& wor
 // plays cleanly.
 void checkPresetFiles(juce::Random& rng)
 {
-    SkiftAudioProcessor processor;
+    // On the heap, as a host creates it: the processor is over 1 MB, more than a Windows main thread's stack
+    const auto processorOwner = std::make_unique<SkiftAudioProcessor>();
+    auto& processor = *processorOwner;
     prepare(processor);
     auto& presets = processor.getPresetManager();
     presets.refresh();
@@ -320,7 +323,8 @@ int main()
     const juce::StringArray prefixes { "SEQ", "PNO Ballade", "ODD", "MIC", "AC", "DR" };
     std::vector<std::pair<juce::String, juce::MemoryBlock>> bases;
     {
-        SkiftAudioProcessor probe;
+        const auto probeOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& probe = *probeOwner;
         prepare(probe);
         auto& presets = probe.getPresetManager();
         for (const auto& prefix : prefixes)
@@ -339,7 +343,8 @@ int main()
 
     for (const auto& [name, state] : bases)
     {
-        SkiftAudioProcessor processor;
+        const auto processorOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& processor = *processorOwner;
         prepare(processor);
         SessionCase session { processor, state, name };
         checkSession(session, rng, work);
