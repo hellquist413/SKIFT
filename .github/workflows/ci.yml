@@ -1,7 +1,10 @@
 name: CI
 
 # Every pull request and every push to main: build SKIFT on macOS and Windows and run the checks in Tests/
-# (ctest) on macOS. Nothing is published; release.yml still builds the release files from a version tag.
+# (ctest) on both. Nothing is published; release.yml still builds the release files from a version tag.
+# A change that only touches text (docs, the site, Markdown, the licence or the issue forms) is not built:
+# it cannot change the plugin. The "CI result" job always reports, built or not, so it is the one check
+# main can require.
 
 on:
   pull_request:
@@ -12,15 +15,57 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels the older run; runs on main always finish, since each one only
+# builds the change it was started for
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   JUCE_TAG: "9.0.6"
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        name: Decide whether the change can affect the plugin
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            pull_request) range="$PR_BASE...$PR_HEAD" ;;
+            push) range="$PUSH_BEFORE..$PUSH_AFTER" ;;
+            *) range="" ;;
+          esac
+          # A manual run, a new branch or a history GitHub cannot compare is always built
+          if [ -z "$range" ] || [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ] \
+             || ! changed="$(git diff --name-only --no-renames "$range")"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "$changed"
+          code_files="$(printf '%s\n' "$changed" | grep -v -E '^(docs/|site/|\.github/ISSUE_TEMPLATE/)|^LICENSE$|\.md$' || true)"
+          if [ -n "$code_files" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   macos:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -40,12 +85,14 @@ jobs:
           -DSKIFT_BUILD_TESTS=ON
 
       - name: Build VST3, AU, standalone and the checks
-        run: cmake --build build --target SKIFT_VST3 SKIFT_AU SKIFT_Standalone PresetCheck SeqClipCheck SeqTrace
+        run: cmake --build build --target SKIFT_VST3 SKIFT_AU SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck SeqTrace
 
       - name: Run the checks
         run: ctest --test-dir build --output-on-failure --parallel 4
 
   windows:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -59,7 +106,25 @@ jobs:
           path: JUCE
 
       - name: Configure
-        run: cmake -S SKIFT -B build -A x64
+        run: cmake -S SKIFT -B build -A x64 -DSKIFT_BUILD_TESTS=ON
 
-      - name: Build VST3 and standalone
-        run: cmake --build build --config Release --target SKIFT_VST3 SKIFT_Standalone --parallel
+      - name: Build VST3, standalone and the checks
+        run: cmake --build build --config Release --target SKIFT_VST3 SKIFT_Standalone PresetCheck SeqClipCheck SessionCheck SeqTrace --parallel
+
+      - name: Run the checks
+        run: ctest --test-dir build -C Release --output-on-failure --parallel 4
+
+  result:
+    name: CI result
+    if: always()
+    needs: [changes, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Jobs: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done

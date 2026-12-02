@@ -136,7 +136,9 @@ int main()
     }
     // Conversions: every pattern reads the same from its parameters as from its table
     {
-        SkiftAudioProcessor processor;
+        // On the heap, as a host creates it: the processor is over 1 MB, more than a Windows main thread's stack
+        const auto processorOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& processor = *processorOwner;
         int same = 0;
         for (const auto& preset : ArpSeqPresets::seqPresets)
         {
@@ -160,12 +162,14 @@ int main()
 
     // Session: an edited clip comes back; a session from before the clip brings its pattern
     {
-        SkiftAudioProcessor a;
+        const auto aOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& a = *aOwner;
         a.editSeqClip(sampleClip());
         check(a.getPresetManager().isDirty(), "editing the clip marks the preset as changed");
         juce::MemoryBlock data;
         a.getStateInformation(data);
-        SkiftAudioProcessor b;
+        const auto bOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& b = *bOwner;
         b.setStateInformation(data.getData(), (int) data.getSize());
         check(b.getSeqClip() == sampleClip(), "session round trip keeps the clip");
 
@@ -175,7 +179,8 @@ int main()
                 child->setAttribute("value", "SEQCLIP1 L=16 M=1 P=0 R=48 N=0:1:0:0:7:0");
         juce::MemoryBlock broken;
         juce::AudioProcessor::copyXmlToBinary(*xml, broken);
-        SkiftAudioProcessor c;
+        const auto cOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& c = *cOwner;
         set(c, "ARPSEQ_ON", 1.0f);
         c.setStateInformation(broken.getData(), (int) broken.getSize());
         check(c.apvts.getRawParameterValue("ARPSEQ_ON")->load() < 0.5f && c.getSeqClip().notes.size() == 16,
@@ -192,7 +197,8 @@ int main()
                 child->setAttribute("value", 5.0);
         juce::MemoryBlock old;
         juce::AudioProcessor::copyXmlToBinary(*xml, old);
-        SkiftAudioProcessor d;
+        const auto dOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& d = *dOwner;
         d.setStateInformation(old.getData(), (int) old.getSize());
         const auto migrated = d.getSeqClip();
         check(migrated.notes.size() == 16 && migrated.notes[3].pitch == 5, "a session without a clip plays its step pattern");
@@ -200,7 +206,8 @@ int main()
 
     // User preset: saved with the clip, loaded back; the ARP lock keeps the clip that plays
     {
-        SkiftAudioProcessor a;
+        const auto aOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& a = *aOwner;
         a.editSeqClip(sampleClip());
         auto& manager = a.getPresetManager();
         PresetManager::SaveRequest request;
@@ -239,7 +246,8 @@ int main()
               "a loop start lies inside the clip, between steps too");
         {
             // A piece's bars fall between steps: the clip path loops from there
-            SkiftAudioProcessor p;
+            const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+            auto& p = *pOwner;
             SeqClip::Clip piece;
             piece.mono = false;
             piece.lengthSteps = 4;
@@ -254,7 +262,8 @@ int main()
         }
         for (const bool mono : { true, false })
         {
-            SkiftAudioProcessor p;
+            const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+            auto& p = *pOwner;
             SeqClip::Clip line;
             line.mono = mono;
             line.lengthSteps = 4;
@@ -275,7 +284,8 @@ int main()
 
     // The clip path: chords, notes between steps, the loop point, edits while playing, voices, pieces
     {
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         SeqClip::Clip chord;
         chord.mono = false;
         chord.lengthSteps = 4;
@@ -291,7 +301,8 @@ int main()
         check(mostAtOnce(e) == 3, "the chord's notes end before the next pass (" + juce::String(mostAtOnce(e)) + " at once)");
     }
     {
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         SeqClip::Clip loop;
         loop.mono = false;
         loop.lengthSteps = 3;
@@ -303,7 +314,8 @@ int main()
         check(on >= 4 && on - off <= 1 && mostAtOnce(e) == 1, "a note over the loop point plays each pass and ends");
     }
     {
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         SeqClip::Clip wide;
         wide.mono = false;
         wide.lengthSteps = 16;
@@ -314,7 +326,8 @@ int main()
         check(mostAtOnce(e) <= 32, "33 notes at once: no more than 32 sound (" + juce::String(mostAtOnce(e)) + ")");
     }
     {
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         SeqClip::Clip a;
         a.mono = false;
         a.lengthSteps = 4;
@@ -329,7 +342,8 @@ int main()
     }
     {
         // The pieces: the presets carry them as clips; a held key picks the key, PLAY plays it as written
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         auto& m = p.getPresetManager();
         for (int i = 0; i < (int) m.getPresets().size(); ++i)
             if (m.getPresets()[(size_t) i].name == "PNO Ballade No. 1 (Chopin)")
@@ -360,7 +374,8 @@ int main()
 
     // Undo / redo: a clip edit is a step of its own and comes back as it was
     {
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         auto& history = p.parameterHistory;
         history.capture();
         const auto before = p.getSeqClip();
@@ -377,7 +392,8 @@ int main()
 
     // The piano roll edits the clip: draw, move, stretch, remove, the length handle, velocity, keys
     {
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         seqOnly(p);
         auto clip = p.getSeqClip();
         clip.notes.clear();
@@ -460,7 +476,8 @@ int main()
 
     // A loop handle dragged near a bar line that falls between steps (as in a piece) lands on that line
     {
-        SkiftAudioProcessor p;
+        const auto pOwner = std::make_unique<SkiftAudioProcessor>();
+        auto& p = *pOwner;
         seqOnly(p);
         SeqClip::Clip clip;
         clip.mono = false;

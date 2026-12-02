@@ -71,6 +71,8 @@ juce_add_plugin(SKIFT
 # We use target_sources to force these files into the build.
 target_sources(SKIFT PRIVATE
     Source/PluginProcessor.cpp
+    Source/PluginProcessorParameters.cpp
+    Source/PluginProcessorSequencers.cpp
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
@@ -83,6 +85,7 @@ target_sources(SKIFT PRIVATE
     Source/Data/AdsrData.cpp
     Source/Data/AdsrData.h
     Source/Data/AppPaths.h
+    Source/Data/ArpDivisions.h
     Source/Data/ArpSeqPresets.h
     Source/Data/BarMeter.h
     Source/Data/FxChain.cpp
@@ -185,14 +188,14 @@ endif()
 
 # 7. Checks (only with SKIFT_BUILD_TESTS): the programs in Tests/ built against the plugin code, run with ctest.
 #    PresetCheck plays every factory preset and fails on silence, non-finite output, clipping or endless tails;
-#    SeqClipCheck covers the SEQ clip. SeqTrace is built but not run by ctest: it writes a log to diff by hand
+#    SeqClipCheck covers the SEQ clip; SessionCheck feeds damaged sessions and preset files. SeqTrace is built but not run by ctest: it writes a log to diff by hand
 #    before and after a change to the sequencer (see Tests/run_seq_trace.sh).
 option(SKIFT_BUILD_TESTS "Build the checks in Tests/ and register them with ctest" OFF)
 if(SKIFT_BUILD_TESTS)
     enable_testing()
     set(SKIFT_PRESET_CHECK_SHARDS 4 CACHE STRING "Number of ctest entries the preset check is split into")
 
-    foreach(check PresetCheck SeqClipCheck SeqTrace)
+    foreach(check PresetCheck SeqClipCheck SessionCheck SeqTrace)
         add_executable(${check} Tests/${check}.cpp)
         target_include_directories(${check} PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/Source"
@@ -207,4 +210,5 @@ if(SKIFT_BUILD_TESTS)
         add_test(NAME preset_check_${shard} COMMAND PresetCheck ${shard} ${SKIFT_PRESET_CHECK_SHARDS})
     endforeach()
     add_test(NAME seq_clip_check COMMAND SeqClipCheck)
+    add_test(NAME session_check COMMAND SessionCheck)
 endif()
