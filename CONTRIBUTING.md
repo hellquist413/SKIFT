@@ -12,7 +12,9 @@ that need no C++ at all.
 | Improve the manual | Edit [docs/MANUAL.md](docs/MANUAL.md) and open a pull request |
 | Change the code | Read on |
 
-Issues and pull requests are in English, so everyone can follow them.
+Issues and pull requests are in English, so everyone can follow them. Everyone taking part follows
+the [code of conduct](CODE_OF_CONDUCT.md). A security problem goes to a private report, not to an
+issue: [SECURITY.md](SECURITY.md) says how.
 
 ## Before you change code
 
