@@ -119,6 +119,21 @@
   .shot img { display: block; width: 100%; height: auto; border-radius: 6px; background: #000; }
   .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
   .shot video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; background: #000; }
+  /* Demo videos: stacked without script, one at a time with previous/next buttons with it */
+  .demos .demo + .demo { margin-top: 22px; }
+  .js .demos .demo + .demo { margin-top: 0; }
+  .demos .demo[hidden] { display: none; }
+  .demo-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
+  .demo-nav[hidden] { display: none; }
+  .demo-step {
+    width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+    font: 400 26px/1 system-ui, sans-serif; color: var(--text);
+    background: var(--chassis); border: 1px solid var(--edge);
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .demo-step:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .demo-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .demo-count { min-width: 5ch; text-align: center; font: 600 13px/1 var(--mono); letter-spacing: .08em; color: var(--muted); }
 
   /* Modules */
   .combo { grid-template-columns: repeat(3, 1fr); }
@@ -248,15 +263,28 @@
       </div>
     </section>
 
-    <section class="card shot" aria-labelledby="demo-title">
-      <figure>
+    <section class="card shot demos" aria-label="Demo videos">
+      <figure class="demo">
         <p class="strip" id="demo-title">Demo · one minute, with sound</p>
-        <video controls preload="metadata" playsinline width="1920" height="1080" poster="img/skift-demo-poster.jpg" aria-describedby="demo-cap">
+        <video controls preload="metadata" playsinline width="1920" height="1080" poster="img/skift-demo-poster.jpg" aria-labelledby="demo-title" aria-describedby="demo-cap">
           <source src="media/skift-demo.mp4" type="video/mp4">
           <a href="media/skift-demo.mp4">Download the demo video (MP4)</a>
         </video>
         <figcaption id="demo-cap">A minute of SKIFT: SEQ, the ARP and FX-SEQ playing, preset after preset.</figcaption>
       </figure>
+      <figure class="demo">
+        <p class="strip" id="seqdemo-title">FX-SEQ up close · 45 seconds, with sound</p>
+        <video controls preload="none" playsinline width="1920" height="1080" poster="img/skift-sequencer-demo-poster.jpg" aria-labelledby="seqdemo-title" aria-describedby="seqdemo-cap">
+          <source src="media/skift-sequencer-demo.mp4" type="video/mp4">
+          <a href="media/skift-sequencer-demo.mp4">Download the FX-SEQ video (MP4)</a>
+        </video>
+        <figcaption id="seqdemo-cap">The ARP on top of the sequencer, then FX-SEQ playing the effects lane by lane: chop, grain and pitch toggled live, and a shimmer reverb stepped on the beat.</figcaption>
+      </figure>
+      <div class="demo-nav" hidden>
+        <button type="button" class="demo-step" data-step="-1" aria-label="Previous video">‹</button>
+        <span class="demo-count" aria-live="polite"></span>
+        <button type="button" class="demo-step" data-step="1" aria-label="Next video">›</button>
+      </div>
     </section>
 
     <section class="rack combo" aria-labelledby="seq-title">
@@ -353,6 +381,28 @@
       var mine = document.querySelector('.platform[data-os="' + os + '"]');
       if (mine) { mine.classList.add('mine'); mine.parentNode.insertBefore(mine, mine.parentNode.querySelector('.platform')); }
     }
+  })();
+  // Demo videos: show one at a time; the buttons pause the current one and step to the next
+  (function () {
+    var box = document.querySelector('.demos');
+    if (!box) return;
+    var demos = box.querySelectorAll('.demo');
+    var nav = box.querySelector('.demo-nav');
+    var count = box.querySelector('.demo-count');
+    if (demos.length < 2 || !nav) return;
+    var current = 0;
+    function show(i) {
+      demos[current].querySelector('video').pause();
+      current = (i + demos.length) % demos.length;
+      for (var k = 0; k < demos.length; k++) demos[k].hidden = k !== current;
+      count.textContent = (current + 1) + ' / ' + demos.length;
+    }
+    nav.addEventListener('click', function (e) {
+      var b = e.target.closest('.demo-step');
+      if (b) show(current + Number(b.getAttribute('data-step')));
+    });
+    nav.hidden = false;
+    show(0);
   })();
 </script>
 </body>
