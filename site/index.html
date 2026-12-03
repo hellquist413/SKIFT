@@ -146,8 +146,8 @@
   /* The lower panel expanded three ways, fading from one to the next; hovering holds the current one */
   .fader { display: grid; }
   .fader .slide { grid-area: 1 / 1; position: relative; animation: cycle3 18s ease-in-out infinite; }
-  .fader .slide.two { animation-delay: -12s; }
-  .fader .slide.three { animation-delay: -6s; }
+  .fader .slide.s2 { animation-delay: -12s; }
+  .fader .slide.s3 { animation-delay: -6s; }
   .fader:hover .slide { animation-play-state: paused; }
   .fader .tag {
     position: absolute; left: 12px; bottom: 12px; padding: 7px 10px; border-radius: 5px;
@@ -306,15 +306,15 @@
           <p>Each one plays on its own, and their power keys let all three run at the same time. In <strong>Follow SEQ</strong>, every step of the SEQ clip starts an arpeggio on its note, while FX-SEQ gates, chops, filters and throws the result into reverb and echo, step by step.</p>
           <figure class="seq-shots" style="margin:20px 0 0">
             <div class="screen fader">
-              <div class="slide one">
+              <div class="slide s1">
                 <img src="img/skift-seq.jpg" width="2680" height="1700" alt="SEQ expanded: a clip of notes in the piano roll, with the ARP on in Follow SEQ" loading="lazy">
                 <span class="tag" aria-hidden="true">SEQ · ARP</span>
               </div>
-              <div class="slide two">
+              <div class="slide s2">
                 <img src="img/skift-arp.jpg" width="2680" height="1700" alt="The ARP expanded, playing a held chord: a falling arpeggio over three octaves with the current note lit" loading="lazy">
                 <span class="tag" aria-hidden="true">ARP</span>
               </div>
-              <div class="slide three">
+              <div class="slide s3">
                 <img src="img/skift-fxseq.jpg" width="2680" height="1700" alt="FX-SEQ expanded with six lanes playing: TUNE, GATE, CHOP, REV, STUTTER and RING over sixteen steps" loading="lazy">
                 <span class="tag" aria-hidden="true">FX-SEQ</span>
               </div>
