@@ -30,7 +30,7 @@
     --pink: #ff6b93;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --gap: 10px;
-    --section: 32px;
+    --section: 10px;
   }
   * { box-sizing: border-box; }
   html { background: var(--chassis); color-scheme: dark; scroll-behavior: smooth; }
@@ -143,6 +143,18 @@
   .donate-row .key::before { width: 9px; height: 9px; }
 
   .seq { grid-template-columns: 1fr; }
+  /* The lower panel expanded three ways, fading from one to the next; hovering holds the current one */
+  .fader { display: grid; }
+  .fader .slide { grid-area: 1 / 1; position: relative; animation: cycle3 18s ease-in-out infinite; }
+  .fader .slide.two { animation-delay: -12s; }
+  .fader .slide.three { animation-delay: -6s; }
+  .fader:hover .slide { animation-play-state: paused; }
+  .fader .tag {
+    position: absolute; left: 12px; bottom: 12px; padding: 7px 10px; border-radius: 5px;
+    font: 700 12px/1 var(--mono); letter-spacing: .12em; color: #fff;
+    background: rgba(13, 15, 22, .86); border: 1px solid var(--accent);
+  }
+  @keyframes cycle3 { 0%, 30% { opacity: 1; } 34%, 96% { opacity: 0; } 100% { opacity: 1; } }
   .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
 
   /* ---- Demos ---- */
@@ -169,7 +181,7 @@
   .specs dd { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
 
   /* Install: its own zone, set apart from the feature panels */
-  .install-zone { margin: 64px 0 var(--section); }
+  .install-zone { margin: 40px 0 var(--section); }
   .zone-title { display: flex; align-items: center; gap: 16px; margin: 0 0 18px;
     font: 700 14px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--text); }
   .zone-title::before, .zone-title::after { content: ""; flex: 1; height: 1px; background: var(--edge-bright); opacity: .5; }
@@ -215,6 +227,8 @@
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     * { transition: none !important; }
+    .fader .slide { animation: none; grid-area: auto; }   /* all shown, one under the other */
+    .fader .slide + .slide { margin-top: 8px; }
   }
 </style>
 </head>
@@ -290,6 +304,23 @@
         <div class="mod-b">
           <h2 id="seq-title">FX-SEQ, SEQ and ARP: the full combo</h2>
           <p>Each one plays on its own, and their power keys let all three run at the same time. In <strong>Follow SEQ</strong>, every step of the SEQ clip starts an arpeggio on its note, while FX-SEQ gates, chops, filters and throws the result into reverb and echo, step by step.</p>
+          <figure class="seq-shots" style="margin:20px 0 0">
+            <div class="screen fader">
+              <div class="slide one">
+                <img src="img/skift-seq.jpg" width="2680" height="1700" alt="SEQ expanded: a clip of notes in the piano roll, with the ARP on in Follow SEQ" loading="lazy">
+                <span class="tag" aria-hidden="true">SEQ · ARP</span>
+              </div>
+              <div class="slide two">
+                <img src="img/skift-arp.jpg" width="2680" height="1700" alt="The ARP expanded, playing a held chord: a falling arpeggio over three octaves with the current note lit" loading="lazy">
+                <span class="tag" aria-hidden="true">ARP</span>
+              </div>
+              <div class="slide three">
+                <img src="img/skift-fxseq.jpg" width="2680" height="1700" alt="FX-SEQ expanded with six lanes playing: TUNE, GATE, CHOP, REV, STUTTER and RING over sixteen steps" loading="lazy">
+                <span class="tag" aria-hidden="true">FX-SEQ</span>
+              </div>
+            </div>
+            <figcaption class="hint"><b>SEQ · ARP · FX-SEQ</b> // The lower panel expanded, three ways: SEQ's clip with the ARP in Follow SEQ (TIV Crypto Bach Toccata), the ARP playing a held chord (ARP Kali Circuit), and FX-SEQ with six lanes at work (FX Acid Glitch Throw).</figcaption>
+          </figure>
           <p class="hint" style="margin-top:14px"><b>FX-SEQ</b> // Lanes for TUNE, GATE, CHOP, FILT, REV, ECHO, TIME, BEND and HOLD, plus six lanes for any effect of the rack.</p>
         </div>
       </div>
