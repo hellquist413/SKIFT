@@ -13,197 +13,216 @@
 <link rel="icon" href="img/skift-mark.svg" type="image/svg+xml">
 <link rel="icon" href="img/favicon.png" type="image/png" sizes="64x64">
 <style>
+  /* Tokens from Source/UI/Theme.h (theme 0, Studio Hardware): the page is built like the synth's front panel */
   :root {
     --chassis: #0a0b10;
-    --panel: #15171f;
-    --panel-raised: #1b1e27;
-    --edge: #262a36;
-    --text: #dfe4f0;
-    --muted: #a7aec3;
-    --accent: #2a94ff;
-    --accent-soft: #1d3e66;
-    --coral: #ff6a5c;
-    --gap: 6px;
-    --radius: 10px;
+    --panel-top: #21232e; --panel-foot: #14161d;
+    --display: #0d0f16;
+    --control: #262834; --control-top: #343747; --control-foot: #20222c;
+    --control-active: #1d4f9c;
+    --edge: #23252f; --edge-bright: #666c82;
+    --grid: rgba(82, 90, 114, .22);
+    --header-fill: #12131a; --header-text: #c3c8d8;
+    --knob-ring: #262833; --knob-cap: #3a3d4e; --knob-tick: #757b93;
+    --text: #e6eaf3; --muted: #b8bed0; --dim: #5a6075;
+    --accent: #2a94ff; --accent-soft: #3767ad;
+    --violet: #7f86ff; --sky: #4fb6ff; --cyan: #38c8e8; --coral: #ff6a5c; --azure: #6aa6ff;
+    --pink: #ff6b93;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --gap: 10px;
+    --section: 32px;
   }
   * { box-sizing: border-box; }
-  html { background: var(--chassis); color-scheme: dark; }
-  body {
-    margin: 0;
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--text);
-    background: var(--chassis);
-  }
+  html { background: var(--chassis); color-scheme: dark; scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); }
   ::selection { background: var(--accent); color: #fff; }
-  a { color: var(--accent); }
-  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  a { color: var(--sky); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  img { display: block; max-width: 100%; height: auto; }
+  h1, h2, h3 { margin: 0; }
 
-  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+  .chassis { max-width: 1240px; margin: 0 auto; padding: 12px 16px 0; }
 
-  /* Header strip, like the synth's own header */
-  .top {
+  /* ---- Header: the synth's own top bar ---- */
+  .bar {
+    position: sticky; top: 0; z-index: 5;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 14px 0;
+    padding: 14px 20px; margin-bottom: 16px;
+    background: linear-gradient(180deg, #181a22, var(--header-fill));
+    border: 1px solid var(--edge); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
   }
-  .wordmark { display: block; line-height: 0; }
-  .wordmark img { height: 26px; width: auto; }   /* the synth's own header lockup (img/skift-logo.svg) */
-  .top nav { display: flex; gap: 18px; font-size: 14px; }
-  .top nav a { color: var(--muted); text-decoration: none; }
-  .top nav a:hover { color: var(--text); }
+  .bar .logo img { height: 22px; width: auto; }
+  .bar nav { display: flex; gap: 22px; font-size: 15px; }
+  .bar nav a { color: var(--muted); text-decoration: none; }
+  .bar nav a:hover { color: var(--text); }
+  .key {
+    display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px;
+    font: 700 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; text-decoration: none;
+    color: var(--header-text); border-radius: 5px; border: 1px solid #14151c; cursor: pointer;
+    background: linear-gradient(180deg, var(--control-top), var(--control-foot));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 rgba(0,0,0,.7);
+    transition: background-color .12s ease, color .12s ease;
+  }
+  .key:hover { background: linear-gradient(180deg, #3b3e50, #272a36); color: #fff; }
+  .key:active { background: #1b1d26; box-shadow: inset 0 1px 3px rgba(0,0,0,.6); }
+  .key.lit { color: #fff; background: linear-gradient(180deg, #2a6cd0, var(--control-active)); border-color: #0f2f60;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 14px rgba(42,148,255,.35); }
+  .key.warm::before, .led { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 6px var(--coral); }
 
-  /* The page is built like the synth: module cards on one grid, chassis showing in the gaps */
-  .rack { display: grid; gap: var(--gap); }
-  .rack > * { min-width: 0; }   /* grid items may shrink below their longest word or code line */
-  .card {
-    background: linear-gradient(180deg, var(--panel-raised), var(--panel));
-    border: 1px solid var(--edge);
-    border-radius: var(--radius);
-    padding: 22px;
+  /* ---- Module panel: header strip with power LED, body below ---- */
+  .rack { display: grid; gap: var(--gap); margin-bottom: var(--section); }
+  .rack > * { min-width: 0; }
+  .mod {
+    --c: var(--accent);
+    background: linear-gradient(180deg, var(--panel-top), var(--panel-foot));
+    border: 1px solid var(--edge); border-radius: 8px; overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
   }
-  .strip {
-    display: inline-block;
-    font: 700 11px/1 var(--mono);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin: 0 0 14px;
+  .mod-h {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+    background: var(--header-fill); border-bottom: 1px solid var(--edge);
+    font: 700 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--header-text);
   }
-  .strip::before { content: ""; display: inline-block; width: 3px; height: 11px; margin-right: 8px; vertical-align: -1px; background: var(--accent); border-radius: 1px; }
+  .pwr { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 7px var(--c); flex: none; }
+  .mod-h .tag { padding: 4px 7px; border-radius: 3px; background: var(--c); color: #fff; }
+  .mod-h .meta { margin-left: auto; color: #969cb2; letter-spacing: .08em; }
+  .mod-b { padding: 24px; }
+  .mod h2 { font-size: clamp(22px, 2.5vw, 30px); line-height: 1.15; letter-spacing: -.01em; margin-bottom: 14px; }
+  .mod h3 { font-size: 18px; line-height: 1.3; margin-bottom: 8px; }
+  .mod p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.65; max-width: 68ch; }
+  .mod p + p { margin-top: 14px; }
+  .coral { --c: var(--coral); } .cyan { --c: var(--cyan); } .violet { --c: var(--violet); }
+  .sky { --c: var(--sky); } .pink { --c: var(--pink); } .azure { --c: var(--azure); }
 
-  .hero { grid-template-columns: 1.05fr 1fr; align-items: stretch; }
-  .hero h1 { font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; margin: 0 0 14px; letter-spacing: -0.01em; }
-  .hero p.lead { color: var(--muted); max-width: 54ch; margin: 0 0 22px; font-size: 17px; }
-  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .facts li { font: 600 12px/1 var(--mono); color: var(--text); border: 1px solid var(--edge); border-radius: 999px; padding: 8px 11px; background: var(--chassis); }
+  /* Recessed screen, like the scopes */
+  .screen { background: var(--display); border: 1px solid #07080c; border-radius: 6px;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,.85); padding: 6px; }
+  .screen img, .screen video { border-radius: 3px; width: 100%; }
+  .screen video { display: block; height: auto; aspect-ratio: 16 / 9; background: #000; }
+  .hint { margin-top: 14px; font-size: 15px; line-height: 1.6; color: var(--muted); }
+  .hint b { margin-right: 6px; font: 700 12px/1 var(--mono); letter-spacing: .12em; color: var(--c, var(--accent)); }
 
-  /* Downloads */
-  .platform { display: grid; gap: 10px; }
-  .platform + .platform { margin-top: 18px; }
-  .platform h2 { font-size: 15px; margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .platform h2 small { color: var(--muted); font-weight: 400; font-size: 13px; }
-  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dl {
-    display: flex; flex-direction: column; gap: 2px;
-    padding: 12px 14px; border-radius: 8px; text-decoration: none;
-    background: #202430; border: 1px solid #2f3442; color: var(--text);
-    transition: background-color .15s ease, border-color .15s ease;
+  /* ---- Hero ---- */
+  .hero { grid-template-columns: 1.15fr .85fr; align-items: stretch; }   /* both panels as tall as the taller one */
+  .hero > .mod { display: flex; flex-direction: column; }
+  .hero > .mod > .mod-b { flex: 1; display: flex; flex-direction: column; }
+  .hero h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.06; letter-spacing: -.015em; margin: 0 0 18px; }
+  .hero .lead { font-size: 18px; max-width: 52ch; }
+  .knobs { display: flex; flex-wrap: wrap; gap: 20px 28px; margin-top: 28px; }
+  .knob { display: grid; justify-items: center; gap: 8px; font: 700 11px/1 var(--mono); letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+  .knob i {
+    --v: .5; position: relative; width: 52px; height: 52px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 38%, #4a4e62, var(--knob-cap) 55%, #2a2c38 64%, transparent 65%),
+      conic-gradient(from 225deg, var(--c, var(--accent)) calc(var(--v) * 270deg), var(--knob-ring) 0 270deg, transparent 0);
   }
-  .dl strong { font-size: 15px; }
-  .dl span { font: 12px/1.3 var(--mono); color: var(--muted); }
-  .dl:hover { border-color: var(--accent); }
-  .platform.mine .dl.primary { background: #1668c7; border-color: #2a94ff; color: #fff; }   /* 5.5:1 for white text */
-  .platform.mine .dl.primary span { color: #e8f2ff; }
-  .platform h2 small { margin-left: auto; text-align: right; }
-  .platform.mine h2 span.yours { display: inline; }
-  h2 span.yours { display: none; font: 600 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
-  .more { margin-top: 16px; font-size: 13px; color: var(--muted); }
-  .support {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--edge);
-  }
-  .support p { margin: 0; font-size: 14px; color: var(--muted); max-width: 42ch; }
-  .donate {
-    display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px;
-    font: 700 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
-    color: var(--text); background: var(--chassis); border: 1px solid var(--coral);
-    transition: background-color .15s ease;
-  }
-  .donate:hover { background: #2a1714; }
-  .donate::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
-  .more a { color: var(--muted); }
+  .knob i::after { content: ""; position: absolute; left: 50%; top: 9px; width: 2px; height: 11px; margin-left: -1px; border-radius: 1px;
+    background: #fff; transform-origin: 50% 17px; transform: rotate(calc(-135deg + var(--v) * 270deg)); }
+  .knob output { font: 600 14px/1 var(--mono); color: var(--text); letter-spacing: .04em; }
 
-  /* Screenshots */
-  .shot { padding: 14px; }
-  .shot figure, figure.shot { margin: 0; }
-  .shot img { display: block; width: 100%; height: auto; border-radius: 6px; background: #000; }
-  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
-  .shot video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; background: #000; }
-  /* Demo videos: stacked without script, one at a time with previous/next buttons with it */
-  .demos .demo + .demo { margin-top: 22px; }
-  .js .demos .demo + .demo { margin-top: 0; }
-  .demos .demo[hidden] { display: none; }
-  .demo-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
-  .demo-nav[hidden] { display: none; }
-  .demo-step {
-    width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
-    font: 400 26px/1 system-ui, sans-serif; color: var(--text);
-    background: var(--chassis); border: 1px solid var(--edge);
-    transition: border-color .15s ease, background-color .15s ease;
-  }
-  .demo-step:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .demo-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .demo-count { min-width: 5ch; text-align: center; font: 600 13px/1 var(--mono); letter-spacing: .08em; color: var(--muted); }
+  /* Download */
+  .os + .os { margin-top: 22px; }
+  .os-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; font: 700 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+  .os-h small { margin-left: auto; font: 13px/1.3 system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .os-h .yours { display: none; color: var(--accent); font-size: 10px; }
+  .os.mine .yours { display: inline; }
+  .dls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dl { height: auto; padding: 13px 14px; font-size: 12px; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .dl span { font: 400 12px/1.3 var(--mono); letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .dl.lit span { color: #dbe9ff; }
+  .os:not(.mine) .dl.lit { background: linear-gradient(180deg, var(--control-top), var(--control-foot)); border-color: #14151c; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 rgba(0,0,0,.7); }
+  .os:not(.mine) .dl.lit span { color: var(--muted); }
+  .small { margin-top: 18px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+  .small a { color: var(--muted); }
+  .donate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-top: auto; padding-top: 18px; border-top: 1px solid var(--edge); }
+  #download .small { margin-bottom: 22px; }   /* minimum gap above the donate row, which sits at the foot */
+  .donate-row p { font-size: 15px; }
+  .donate-row .key { height: 42px; padding: 0 18px; font-size: 13px; gap: 9px; }
+  .donate-row .key::before { width: 9px; height: 9px; }
 
-  /* Modules */
-  .combo { grid-template-columns: repeat(3, 1fr); }
-  .combo .intro, .combo .wide { grid-column: 1 / -1; }
-  .combo .intro h2 { font-size: clamp(22px, 2.6vw, 30px); margin: 0 0 10px; }
-  .combo .intro p { color: var(--muted); max-width: 80ch; margin: 0; font-size: 16px; }
-  .combo h3 { margin: 0 0 6px; font-size: 16px; }
-  .combo .card > p:not(.strip) { margin: 0; color: var(--muted); font-size: 14.5px; }
-  .modules { grid-template-columns: repeat(3, 1fr); }
-  /* Screenshots on top of each other, fading from one to the next; hovering holds the current one */
-  .fader { display: grid; }
-  .fader .slide { grid-area: 1 / 1; position: relative; animation: cycle3 18s ease-in-out infinite; }
-  .fader .slide.two { animation-delay: -12s; }
-  .fader .slide.three { animation-delay: -6s; }
-  .fader:hover .slide { animation-play-state: paused; }
-  .fader .tag {
-    position: absolute; left: 14px; bottom: 14px; padding: 7px 10px; border-radius: 6px;
-    font: 700 12px/1 var(--mono); letter-spacing: .12em; color: #fff;
-    background: rgba(10, 11, 16, .82); border: 1px solid var(--accent);
-  }
-  @keyframes cycle3 { 0%, 30% { opacity: 1; } 34%, 96% { opacity: 0; } 100% { opacity: 1; } }
-  .play { grid-template-columns: repeat(4, 1fr); }
-  .play .intro { grid-column: 1 / -1; }
-  .play .intro h2 { font-size: clamp(22px, 2.6vw, 30px); margin: 0 0 10px; }
-  .play .intro p { color: var(--muted); max-width: 80ch; margin: 0; font-size: 16px; }
-  .play h3 { margin: 0 0 6px; font-size: 16px; }
-  .play .card > p:not(.key):not(.strip) { margin: 0; color: var(--muted); font-size: 14.5px; }
-  .key {   /* the synth's own key, drawn as on its panel */
-    display: inline-block; margin: 0 0 14px; padding: 7px 11px; border-radius: 6px;
-    font: 700 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase;
-    color: #e8f2ff; background: linear-gradient(180deg, #2b3140, #1f2430); border: 1px solid #3a4152;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 1px 0 rgba(0,0,0,.6);
-  }
-  .modules h3 { margin: 0 0 6px; font-size: 16px; }
-  .modules p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .seq { grid-template-columns: 1fr; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
 
-  .install { grid-template-columns: 1fr 1fr; }
-  .install p, .install li { color: var(--muted); font-size: 15px; max-width: 70ch; }
-  .install h3 { margin: 0 0 8px; font-size: 16px; }
-  .install ol { padding-left: 20px; margin: 0; }
+  /* ---- Demos ---- */
+  .demo[hidden] { display: none; }
+  .demo + .demo { margin-top: 16px; }
+  .js .demo + .demo { margin-top: 0; }
+  .demo-keys { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+  .demo-keys[hidden] { display: none; }
+  .demo-keys .key { height: 28px; padding: 0 9px; font-size: 13px; }
+  .demo-count { font: 600 12px/1 var(--mono); color: var(--muted); min-width: 4ch; text-align: center; }
+  .demo .hint { min-height: 2.8em; }
+
+  /* ---- Lock / swap / roll / keep ---- */
+  .four { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+  .four .key { margin-bottom: 16px; pointer-events: none; }
+
+  /* Also inside: one panel, a quiet list instead of six boxes */
+  .specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 40px; margin: 0; }
+  .specs > div { padding: 18px 0; border-top: 1px solid var(--edge); }
+  .specs > div:nth-child(-n+3) { border-top: 0; padding-top: 0; }
+  .specs dt { display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+    font: 700 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--header-text); }
+  .specs dt .pwr { width: 6px; height: 6px; }
+  .specs dd { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
+
+  /* Install: its own zone, set apart from the feature panels */
+  .install-zone { margin: 64px 0 var(--section); }
+  .zone-title { display: flex; align-items: center; gap: 16px; margin: 0 0 18px;
+    font: 700 14px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--text); }
+  .zone-title::before, .zone-title::after { content: ""; flex: 1; height: 1px; background: var(--edge-bright); opacity: .5; }
+  .install { display: grid; grid-template-columns: 1fr 1fr; }
+  .install > * { min-width: 0; }   /* long paths and the command may not widen the column */
+  .install > .mod-b + .mod-b { border-left: 1px solid var(--edge); }
+  .install h3 { margin-bottom: 14px; }
+  .install ol { margin: 0; padding-left: 22px; color: var(--muted); font-size: 16px; line-height: 1.65; }
+  .install li + li { margin-top: 10px; }
   code, pre { font-family: var(--mono); font-size: 13px; }
-  pre { background: var(--chassis); border: 1px solid var(--edge); border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre; color: var(--text); }
-  :not(pre) > code { overflow-wrap: anywhere; background: var(--chassis); border: 1px solid var(--edge); border-radius: 4px; padding: 1px 5px; color: var(--text); }
+  pre { margin: 0; padding: 4px 6px; overflow-x: auto; color: var(--cyan); }
+  .cmd { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .cmd pre { flex: 1; min-width: 0; }
+  .cmd .copy { flex: none; height: 28px; }
+  .cmd .copy[hidden] { display: none; }
+  .copy.done { color: #fff; background: linear-gradient(180deg, #2a6cd0, var(--control-active)); }
+  :not(pre) > code { overflow-wrap: anywhere; padding: 1px 5px; border-radius: 3px; background: var(--display); border: 1px solid #07080c; color: var(--text); }
 
-  footer { padding: 26px 0 40px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
-  footer a { color: var(--muted); }
+  /* Status line, like the synth's hint bar at the foot */
+  .status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin: 0 0 16px; padding: 16px 20px;
+    background: var(--header-fill); border: 1px solid var(--edge); border-radius: 8px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+  .status a { color: var(--muted); }
 
   @media (max-width: 960px) {
     .hero, .install { grid-template-columns: 1fr; }
-    .modules, .combo, .play { grid-template-columns: 1fr 1fr; }
+    .three, .four, .specs { grid-template-columns: 1fr 1fr; }
+    .three > :last-child:nth-child(odd) { grid-column: 1 / -1; }   /* ARP alone on its row: full width */
+    .specs > div:nth-child(3) { border-top: 1px solid var(--edge); padding-top: 18px; }
+    .install > .mod-b + .mod-b { border-left: 0; border-top: 1px solid var(--edge); }
   }
-  @media (max-width: 560px) {
-    .modules, .combo, .play, .buttons { grid-template-columns: 1fr; }
-    .top { flex-wrap: wrap; row-gap: 8px; }
-    .top nav { gap: 12px; font-size: 13px; }
-    .wordmark img { height: 20px; }
-    .top nav .optional { display: none; }
-    .card { padding: 18px; }
+  @media (max-width: 600px) {
+    .three, .four, .dls, .specs { grid-template-columns: 1fr; }
+    .specs > div:nth-child(2) { border-top: 1px solid var(--edge); padding-top: 18px; }
+    .bar { flex-wrap: wrap; row-gap: 8px; }
+    .chassis { padding: 10px 10px 0; }
+    .bar { padding: 12px 14px; flex-wrap: nowrap; }
+    .bar nav { gap: 14px; font-size: 14px; }
+    .bar nav .optional { display: none; }
+    .bar .logo img { height: 16px; }
+    .mod-b { padding: 18px; }
+    .mod-h .meta { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
     * { transition: none !important; }
-    .fader .slide { animation: none; grid-area: auto; }   /* all shown, one under the other */
-    .fader .slide + .slide { margin-top: 8px; }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <a class="wordmark" href="./"><img src="img/skift-logo.svg" width="186" height="26" alt="SKIFT"></a>
+<div class="chassis" id="top">
+
+  <header class="bar">
+    <a class="logo" href="#top"><img src="img/skift-logo.svg" width="186" height="26" alt="SKIFT"></a>
     <nav aria-label="Main">
       <a href="#download">Download</a>
       <a class="optional" href="https://github.com/hellquist413/SKIFT/blob/main/docs/MANUAL.md">Manual</a>
@@ -213,196 +232,200 @@
     </nav>
   </header>
 
-  <main class="rack">
-    <section class="card shot" aria-label="SKIFT playing">
-      <figure>
-        <img src="img/skift.jpg" width="2680" height="1700" alt="SKIFT playing the preset SEQ Minimal Tribal Hook: a sample, an FM and a wavetable oscillator on top, FX-SEQ running below, the scopes along the bottom">
-        <figcaption>Three oscillators, each its own kind (here a sample, FM and a wavetable), with FX-SEQ playing the effects below.</figcaption>
+  <main>
+    <section class="rack" aria-label="SKIFT playing">
+      <figure class="mod" style="margin:0">
+        <div class="mod-b">
+          <div class="screen"><img src="img/skift.jpg" width="2680" height="1700" alt="SKIFT playing the preset SEQ Minimal Tribal Hook: a sample, an FM and a wavetable oscillator on top, FX-SEQ running below, the scopes along the bottom"></div>
+          <figcaption class="hint"><b>SYNTH</b> // Three oscillators, each its own kind (here a sample, FM and a wavetable), with FX-SEQ playing the effects below.</figcaption>
+        </div>
       </figure>
     </section>
 
     <section class="rack hero" aria-labelledby="title">
-      <div class="card">
-        <p class="strip">Synthesizer · v1.0.0</p>
-        <h1 id="title">A free synth built around three sequencers that play together.</h1>
-        <p class="lead">FX-SEQ plays the effects step by step, SEQ plays a clip of notes from a piano roll, and the ARP arpeggiates on top of it: run one, two or all three at once. Around them: three oscillators, two filters, a modulation matrix, an eight-slot effects rack and 185 presets. VST3 and standalone, for macOS and Windows.</p>
-        <ul class="facts" aria-label="At a glance">
-          <li>Free &amp; open source</li>
-          <li>VST3 · AU · Standalone</li>
-          <li>Apple silicon + Intel</li>
-          <li>Windows 64-bit</li>
-        </ul>
-      </div>
-
-      <div class="card" id="download">
-        <p class="strip">Download</p>
-        <div class="platform" data-os="mac">
-          <h2>macOS <span class="yours">Your system</span><small>11 or newer · Apple silicon and Intel</small></h2>
-          <div class="buttons">
-            <a class="dl primary" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-VST3.zip"><strong>VST3 plugin</strong><span>SKIFT-macOS-VST3.zip</span></a>
-            <a class="dl" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-Standalone.zip"><strong>Standalone app</strong><span>SKIFT-macOS-Standalone.zip</span></a>
+      <div class="mod">
+        <div class="mod-h"><span class="pwr"></span>Synthesizer<span class="meta">v1.0.0 · AGPLv3</span></div>
+        <div class="mod-b">
+          <h1 id="title">A free synth built around three sequencers that play together.</h1>
+          <p class="lead">FX-SEQ plays the effects step by step, SEQ plays a clip of notes from a piano roll, and the ARP arpeggiates on top of it: run one, two or all three at once.</p>
+          <div class="knobs" aria-label="At a glance" role="list">
+            <div class="knob" role="listitem"><i style="--v:.33"></i><output>3</output>Osc</div>
+            <div class="knob" role="listitem"><i style="--v:.2;--c:var(--sky)"></i><output>2</output>Filters</div>
+            <div class="knob" role="listitem"><i style="--v:.55;--c:var(--cyan)"></i><output>16</output>Mod slots</div>
+            <div class="knob" role="listitem"><i style="--v:.45;--c:var(--violet)"></i><output>8</output>FX slots</div>
+            <div class="knob" role="listitem"><i style="--v:.9;--c:var(--coral)"></i><output>185</output>Presets</div>
           </div>
         </div>
-        <div class="platform" data-os="win">
-          <h2>Windows <span class="yours">Your system</span><small>10 or newer · 64-bit</small></h2>
-          <div class="buttons">
-            <a class="dl primary" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-Windows-VST3.zip"><strong>VST3 plugin</strong><span>SKIFT-Windows-VST3.zip</span></a>
-            <a class="dl" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-Windows-Standalone.zip"><strong>Standalone app</strong><span>SKIFT-Windows-Standalone.zip</span></a>
+      </div>
+
+      <div class="mod" id="download">
+        <div class="mod-h"><span class="pwr"></span>Download<span class="meta">free</span></div>
+        <div class="mod-b">
+          <div class="os" data-os="mac">
+            <div class="os-h">macOS <span class="yours">● Your system</span><small>11+ · Apple silicon &amp; Intel</small></div>
+            <div class="dls">
+              <a class="key dl lit" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-VST3.zip">VST3 plugin<span>SKIFT-macOS-VST3.zip</span></a>
+              <a class="key dl" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-Standalone.zip">Standalone<span>SKIFT-macOS-Standalone.zip</span></a>
+            </div>
+          </div>
+          <div class="os" data-os="win">
+            <div class="os-h">Windows <span class="yours">● Your system</span><small>10+ · 64-bit</small></div>
+            <div class="dls">
+              <a class="key dl lit" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-Windows-VST3.zip">VST3 plugin<span>SKIFT-Windows-VST3.zip</span></a>
+              <a class="key dl" href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-Windows-Standalone.zip">Standalone<span>SKIFT-Windows-Standalone.zip</span></a>
+            </div>
+          </div>
+          <p class="small">Also: <a href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-AU.zip">Audio Unit for macOS</a> · <a href="https://github.com/hellquist413/SKIFT/releases/latest">release notes</a> · <a href="#install">how to install</a></p>
+          <div class="donate-row">
+            <p>SKIFT is free. If you use it and want to support its development, a donation helps.</p>
+            <a class="key warm" href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG">Donate via PayPal</a>
           </div>
         </div>
-        <p class="more">
-          Also: <a href="https://github.com/hellquist413/SKIFT/releases/latest/download/SKIFT-macOS-AU.zip">Audio Unit for macOS</a> ·
-          <a href="https://github.com/hellquist413/SKIFT/releases/latest">release notes &amp; checksums</a> ·
-          <a href="https://github.com/hellquist413/SKIFT/releases">all versions</a> ·
-          <a href="#install">how to install</a>
-        </p>
-        <div class="support">
-          <p>SKIFT is free. If you use it and want to support its development, a donation helps.</p>
-          <a class="donate" href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG">Donate via PayPal</a>
+      </div>
+    </section>
+
+    <section class="rack seq" id="seq" aria-labelledby="seq-title">
+      <div class="mod coral">
+        <div class="mod-h"><span class="tag">FX-SEQ</span><span class="pwr cyan" style="--c:var(--cyan)"></span>SEQ<span class="pwr" style="--c:var(--accent)"></span>ARP<span class="meta">Follow SEQ · 16 steps</span></div>
+        <div class="mod-b">
+          <h2 id="seq-title">FX-SEQ, SEQ and ARP: the full combo</h2>
+          <p>Each one plays on its own, and their power keys let all three run at the same time. In <strong>Follow SEQ</strong>, every step of the SEQ clip starts an arpeggio on its note, while FX-SEQ gates, chops, filters and throws the result into reverb and echo, step by step.</p>
+          <p class="hint" style="margin-top:14px"><b>FX-SEQ</b> // Lanes for TUNE, GATE, CHOP, FILT, REV, ECHO, TIME, BEND and HOLD, plus six lanes for any effect of the rack.</p>
+        </div>
+      </div>
+      <div class="three">
+        <div class="mod coral"><div class="mod-h"><span class="pwr"></span>FX-SEQ<span class="meta">108 presets</span></div><div class="mod-b"><h3>A step sequencer for the effects</h3><p>22 rhythms to set on a lane, RND ALL for a new pattern, and meters from 2/4 to 15/16.</p></div></div>
+        <div class="mod cyan"><div class="mod-h"><span class="pwr"></span>SEQ<span class="meta">104 patterns</span></div><div class="mod-b"><h3>A clip of notes in a piano roll</h3><p>Up to 4096 steps and 2048 notes, chords included. Loops anywhere, accents and slides.</p></div></div>
+        <div class="mod"><div class="mod-h"><span class="pwr"></span>ARP<span class="meta">51 presets</span></div><div class="mod-b"><h3>An arpeggiator on top</h3><p>Seven patterns over one to four octaves, progressions, glide and latch, its own gate and swing.</p></div></div>
+      </div>
+    </section>
+
+    <section class="rack" id="demo" aria-label="Demo videos">
+      <div class="mod">
+        <div class="mod-h"><span class="pwr"></span><span id="demo-label">Demo</span>
+          <div class="demo-keys" hidden>
+            <button type="button" class="key" data-step="-1" aria-label="Previous video">‹</button>
+            <span class="demo-count" aria-live="polite"></span>
+            <button type="button" class="key" data-step="1" aria-label="Next video">›</button>
+          </div>
+        </div>
+        <div class="mod-b">
+          <figure class="demo" style="margin:0" data-label="Demo · one minute">
+            <div class="screen"><video controls preload="metadata" playsinline width="1920" height="1080" poster="img/skift-demo-poster.jpg" aria-label="SKIFT demo, one minute, with sound"><source src="media/skift-demo.mp4" type="video/mp4"></video></div>
+            <figcaption class="hint"><b>DEMO</b> // A minute of SKIFT: SEQ, the ARP and FX-SEQ playing, preset after preset.</figcaption>
+          </figure>
+          <figure class="demo" style="margin:0" data-label="FX-SEQ up close · 45 s">
+            <div class="screen"><video controls preload="none" playsinline width="1920" height="1080" poster="img/skift-sequencer-demo-poster.jpg" aria-label="FX-SEQ up close, 45 seconds, with sound"><source src="media/skift-sequencer-demo.mp4" type="video/mp4"></video></div>
+            <figcaption class="hint"><b>FX-SEQ</b> // The ARP on top of the sequencer, then chop, grain and pitch lanes toggled live and a shimmer reverb stepped on the beat.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <section class="card shot demos" aria-label="Demo videos">
-      <figure class="demo">
-        <p class="strip" id="demo-title">Demo · one minute, with sound</p>
-        <video controls preload="metadata" playsinline width="1920" height="1080" poster="img/skift-demo-poster.jpg" aria-labelledby="demo-title" aria-describedby="demo-cap">
-          <source src="media/skift-demo.mp4" type="video/mp4">
-          <a href="media/skift-demo.mp4">Download the demo video (MP4)</a>
-        </video>
-        <figcaption id="demo-cap">A minute of SKIFT: SEQ, the ARP and FX-SEQ playing, preset after preset.</figcaption>
-      </figure>
-      <figure class="demo">
-        <p class="strip" id="seqdemo-title">FX-SEQ up close · 45 seconds, with sound</p>
-        <video controls preload="none" playsinline width="1920" height="1080" poster="img/skift-sequencer-demo-poster.jpg" aria-labelledby="seqdemo-title" aria-describedby="seqdemo-cap">
-          <source src="media/skift-sequencer-demo.mp4" type="video/mp4">
-          <a href="media/skift-sequencer-demo.mp4">Download the FX-SEQ video (MP4)</a>
-        </video>
-        <figcaption id="seqdemo-cap">The ARP on top of the sequencer, then FX-SEQ playing the effects lane by lane: chop, grain and pitch toggled live, and a shimmer reverb stepped on the beat.</figcaption>
-      </figure>
-      <div class="demo-nav" hidden>
-        <button type="button" class="demo-step" data-step="-1" aria-label="Previous video">‹</button>
-        <span class="demo-count" aria-live="polite"></span>
-        <button type="button" class="demo-step" data-step="1" aria-label="Next video">›</button>
+    <section class="rack" aria-labelledby="play-title">
+      <div class="mod violet">
+        <div class="mod-h"><span class="pwr"></span>Experiment</div>
+        <div class="mod-b">
+          <h2 id="play-title">Lock what you like, change the rest</h2>
+          <p>Keep the part that works, swap or roll the dice on everything else, and step back when you go too far.</p>
+        </div>
+      </div>
+      <div class="four">
+        <div class="mod violet"><div class="mod-b"><span class="key">Lock</span><h3>Keep a section</h3><p>FX rack, sequencers and MOD each have a lock that holds when you load another preset.</p></div></div>
+        <div class="mod violet"><div class="mod-b"><span class="key">‹ Preset ›</span><h3>Swap the rest</h3><p>Step through 185 sounds, or one sound through pattern after pattern.</p></div></div>
+        <div class="mod violet"><div class="mod-b"><span class="key lit">RND ALL</span><h3>Roll the dice</h3><p>A new musical FX-SEQ with new lanes and effects; locked lanes stay.</p></div></div>
+        <div class="mod violet"><div class="mod-b"><span class="key">Undo · Save</span><h3>Keep what works</h3><p>Undo every change, save the preset, or just the FX-SEQ pattern.</p></div></div>
       </div>
     </section>
 
-    <section class="rack combo" aria-labelledby="seq-title">
-      <div class="card intro">
-        <p class="strip">The sequencers</p>
-        <h2 id="seq-title">FX-SEQ, SEQ and ARP: the full combo</h2>
-        <p>Each one plays on its own, and their power keys let all three run at the same time. In <strong>Follow SEQ</strong>, every step of the SEQ clip starts an arpeggio on its note, while FX-SEQ gates, chops, filters and throws the result into reverb and echo, step by step. <strong>PLAY</strong> runs it all without holding a key, and macro keyframes move the sound along the clip.</p>
+    <section class="rack" id="more" aria-label="What else is in it">
+      <div class="mod azure">
+        <div class="mod-h"><span class="pwr"></span>FX<span class="meta">8 slots · any order</span></div>
+        <div class="mod-b"><div class="screen"><img src="img/skift-fx.jpg" width="2680" height="1700" loading="lazy" alt="SKIFT's FX page: eight effect slots in a row, with the MOD panel below"></div>
+          <p class="hint"><b>FX</b> // Distortion, chorus, delay, reverb, phaser, granular, resonators, tape stop and more.</p></div>
       </div>
-      <figure class="card shot wide">
-        <div class="fader">
-          <div class="slide one">
-            <img src="img/skift-seq.jpg" width="2680" height="1700" alt="SEQ expanded: a clip of notes in the piano roll, with the ARP on in Follow SEQ" loading="lazy">
-            <span class="tag" aria-hidden="true">SEQ · ARP</span>
+      <div class="mod">
+        <div class="mod-h"><span class="pwr"></span>Also inside</div>
+        <dl class="specs mod-b">
+          <div class="sky"><dt><span class="pwr"></span>OSC 1 · 2 · 3</dt><dd>Analog shapes, 20 wavetable banks, FM, noise, a sub, or a sample.</dd></div>
+          <div class="sky"><dt><span class="pwr"></span>FLT 1 · 2</dt><dd>A wide range of models, in series or parallel.</dd></div>
+          <div class="sky"><dt><span class="pwr"></span>Matrix</dt><dd>Six envelopes, two LFOs, a step modulator, 16 slots, four macros.</dd></div>
+          <div class="sky"><dt><span class="pwr"></span>Presets</dt><dd>185 sounds: basses, acid, leads, pads, keys and microtonal banks.</dd></div>
+          <div class="sky"><dt><span class="pwr"></span>Tune</dt><dd>Chord mode with voicings, and microtuning.</dd></div>
+          <div class="sky"><dt><span class="pwr"></span>Look</dt><dd>Ambient light that follows the sound, ECO mode, a Christmas theme.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="install-zone" id="install" aria-labelledby="install-title">
+      <h2 class="zone-title" id="install-title"><span>Install</span></h2>
+      <div class="mod">
+        <div class="install">
+          <div class="mod-b">
+            <h3>macOS</h3>
+            <ol>
+              <li>Move <code>SKIFT.vst3</code> to <code>~/Library/Audio/Plug-Ins/VST3/</code>, or <code>SKIFT.app</code> to Applications.</li>
+              <li>Not notarized: open the app once, then <strong>Open Anyway</strong> in Privacy &amp; Security.</li>
+              <li>For the plugin, clear the download flag in Terminal and rescan plugins in your host:</li>
+            </ol>
+            <div class="cmd screen">
+              <pre><code id="mac-cmd">xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SKIFT.vst3</code></pre>
+              <button type="button" class="key copy" data-copy="mac-cmd" hidden>Copy</button>
+            </div>
           </div>
-          <div class="slide two">
-            <img src="img/skift-arp.jpg" width="2680" height="1700" alt="The ARP expanded, playing a held chord: a falling arpeggio over three octaves with the current note lit" loading="lazy">
-            <span class="tag" aria-hidden="true">ARP</span>
-          </div>
-          <div class="slide three">
-            <img src="img/skift-fxseq.jpg" width="2680" height="1700" alt="FX-SEQ expanded with six lanes playing: TUNE, GATE, CHOP, REV, STUTTER and RING over sixteen steps" loading="lazy">
-            <span class="tag" aria-hidden="true">FX-SEQ</span>
+          <div class="mod-b">
+            <h3>Windows</h3>
+            <ol>
+              <li>Move <code>SKIFT.vst3</code> to <code>C:\Program Files\Common Files\VST3\</code> and rescan plugins in your host.</li>
+              <li><code>SKIFT.exe</code> runs from anywhere. If SmartScreen warns: <strong>More info → Run anyway</strong>.</li>
+              <li>No Visual C++ runtime needed.</li>
+            </ol>
+            <p style="margin-top:14px">SKIFT checks once a day for a newer version and shows an <strong>UPDATE</strong> key when there is one. You can turn that off in its settings.</p>
           </div>
         </div>
-        <figcaption>The lower panel expanded, three ways: SEQ's clip with the ARP in Follow SEQ (TIV Crypto Bach Toccata), the ARP playing a held chord (ARP Kali Circuit), and FX-SEQ with six lanes at work (FX Acid Glitch Throw).</figcaption>
-      </figure>
-      <div class="card"><p class="strip">FX-SEQ</p><h3>A step sequencer for the effects</h3><p>Lanes for TUNE (±48 semitones), GATE, CHOP into grains, FILT, REV, ECHO, TIME ratchets, BEND and HOLD, plus up to six lanes that play any effect of the rack. 108 presets, 22 rhythms to set on a lane, RND ALL for a new pattern, and meters from 2/4 to 15/16.</p></div>
-      <div class="card"><p class="strip">SEQ</p><h3>A clip of notes in a piano roll</h3><p>Up to 4096 steps and 2048 notes, chords included, played from the key you hold. Draw, select, stretch and move notes, set a loop anywhere in the clip, add accents and slides. 104 patterns and written-out pieces to start from.</p></div>
-      <div class="card"><p class="strip">ARP</p><h3>An arpeggiator on top</h3><p>Seven patterns over one to four octaves, progressions, glide and latch. Its own gate, swing and note value, also when it plays over SEQ. MOD places macro keyframes over the notes.</p></div>
-    </section>
-
-    <section class="rack play" aria-labelledby="play-title">
-      <div class="card intro">
-        <p class="strip">Experiment</p>
-        <h2 id="play-title">Lock what you like, change the rest</h2>
-        <p>Finding a sound in SKIFT is quick: keep the part that works, swap or roll the dice on everything else, and step back when you go too far.</p>
-      </div>
-      <div class="card"><p class="key">Lock</p><h3>Keep a section</h3><p>The FX rack, FX-SEQ, SEQ and ARP (together) and MOD (LFOs, step modulator, envelopes, matrix and macros) each have a lock. Locked sections stay when you load another preset, and every FX-SEQ lane has a lock of its own.</p></div>
-      <div class="card"><p class="key">‹ Preset ›</p><h3>Swap the rest</h3><p>Step through 185 sounds with the arrows by the preset name, and through 108 FX-SEQ presets, 104 SEQ patterns and 51 ARP presets in their own menus. Play bass after bass through the same FX-SEQ pattern, or one sound through pattern after pattern.</p></div>
-      <div class="card"><p class="key">RND ALL</p><h3>Roll the dice</h3><p>RND ALL writes a new musical FX-SEQ, with new lanes, effects and effect presets, and keeps the lanes you locked. RND on a lane rolls only its steps, and RHYTHM sets one of 22 rhythms on a lane, rotated, inverted or combined.</p></div>
-      <div class="card"><p class="key">Undo · Save</p><h3>Keep what works</h3><p>Undo and redo step through every change. When it sounds right, save it as your own preset, or save just the FX-SEQ pattern to use under other sounds.</p></div>
-    </section>
-
-    <section class="rack combo" aria-labelledby="fx-title">
-      <figure class="card shot wide">
-        <img src="img/skift-fx.jpg" width="2680" height="1700" alt="SKIFT's FX page: eight effect slots in a row, with chorus, delay and reverb in use, and the MOD panel below with two LFOs, a step modulator and an envelope" loading="lazy">
-        <figcaption id="fx-title">The FX page: an eight-slot rack in any order, with MOD below it (two LFOs, a step modulator and the envelopes).</figcaption>
-      </figure>
-    </section>
-
-    <section class="rack modules" aria-label="What else is in it">
-      <div class="card"><p class="strip">Oscillators</p><h3>Three, each its own kind</h3><p>Analog shapes, 20 wavetable banks with warp, FM, noise, a sub oscillator, or a sample: 12 built in or your own file.</p></div>
-      <div class="card"><p class="strip">Filters</p><h3>Two, in series or parallel</h3><p>A wide range of filter models with drive, envelope and key tracking, routed either way.</p></div>
-      <div class="card"><p class="strip">Modulation</p><h3>Map anything onto any knob</h3><p>Six envelopes, two LFOs, a step modulator, a 16-slot matrix and four macros.</p></div>
-      <div class="card"><p class="strip">Effects</p><h3>Eight slots, any order</h3><p>Distortion, chorus, delay, reverb, phaser, granular, resonators, tape stop and more.</p></div>
-      <div class="card"><p class="strip">Presets</p><h3>185 to start from</h3><p>Basses, acid, leads, pads, plucks, keys, a concert grand, odd meters and microtonal banks.</p></div>
-      <div class="card"><p class="strip">Look</p><h3>Studio Hardware</h3><p>Ambient light that follows the sound, ECO mode for slower machines, and a Christmas theme in December.</p></div>
-    </section>
-
-    <section class="rack install" id="install" aria-labelledby="install-title">
-      <div class="card">
-        <p class="strip" id="install-title">Install · macOS</p>
-        <ol>
-          <li>Unzip and move <code>SKIFT.vst3</code> to <code>~/Library/Audio/Plug-Ins/VST3/</code>, or <code>SKIFT.app</code> to <code>Applications</code>.</li>
-          <li>SKIFT is not notarized by Apple, so macOS blocks it the first time. For the app: open it once, then choose <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security.</li>
-          <li>For the plugin, clear the download flag in Terminal, then rescan plugins in your host:</li>
-        </ol>
-        <pre><code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SKIFT.vst3</code></pre>
-      </div>
-      <div class="card">
-        <p class="strip">Install · Windows</p>
-        <ol>
-          <li>Unzip and move <code>SKIFT.vst3</code> to <code>C:\Program Files\Common Files\VST3\</code>, then rescan plugins in your host.</li>
-          <li>The standalone <code>SKIFT.exe</code> runs from anywhere. If SmartScreen warns about an unknown publisher, choose <strong>More info → Run anyway</strong>.</li>
-          <li>No Visual C++ runtime needed.</li>
-        </ol>
-        <p>SKIFT checks once a day for a newer version and shows an <strong>UPDATE</strong> key when there is one. You can turn that off in its settings.</p>
       </div>
     </section>
   </main>
 
-  <footer>
-    <span>SKIFT by <a href="https://hellquist.org">Hellquist Music</a> · free software under the <a href="https://github.com/hellquist413/SKIFT/blob/main/LICENSE">GNU AGPLv3</a> · built with JUCE</span>
-    <span><a href="https://github.com/hellquist413/SKIFT">Source on GitHub</a> · <a href="https://github.com/hellquist413/SKIFT/issues">Report a problem</a> · <a href="https://www.paypal.com/donate/?hosted_button_id=LLUK5MD27Y7VG">Donate</a> · VST is a registered trademark of Steinberg Media Technologies GmbH</span>
+  <footer class="status">
+    <span>SKIFT by <a href="https://hellquist.org">Hellquist Music</a> // free software under the <a href="https://github.com/hellquist413/SKIFT/blob/main/LICENSE">GNU AGPLv3</a> // built with JUCE</span>
+    <span><a href="https://github.com/hellquist413/SKIFT">GitHub</a> · <a href="https://github.com/hellquist413/SKIFT/issues">Report a problem</a> · VST is a registered trademark of Steinberg Media Technologies GmbH</span>
   </footer>
 </div>
 
 <script>
-  // Progressive: without script both platforms look the same
   document.documentElement.classList.add('js');
-  (function () {
+  (function () {   // light the download keys for the visitor's system
     var ua = navigator.userAgent || '';
     var os = /Windows/i.test(ua) ? 'win' : /Mac OS X|Macintosh/i.test(ua) && !/iPhone|iPad/i.test(ua) ? 'mac' : null;
-    if (os) {
-      var mine = document.querySelector('.platform[data-os="' + os + '"]');
-      if (mine) { mine.classList.add('mine'); mine.parentNode.insertBefore(mine, mine.parentNode.querySelector('.platform')); }
-    }
+    var mine = os && document.querySelector('.os[data-os="' + os + '"]');
+    if (mine) { mine.classList.add('mine'); mine.parentNode.insertBefore(mine, mine.parentNode.querySelector('.os')); }
   })();
-  // Demo videos: show one at a time; the buttons pause the current one and step to the next
-  (function () {
-    var box = document.querySelector('.demos');
-    if (!box) return;
-    var demos = box.querySelectorAll('.demo');
-    var nav = box.querySelector('.demo-nav');
-    var count = box.querySelector('.demo-count');
-    if (demos.length < 2 || !nav) return;
-    var current = 0;
-    function show(i) {
-      demos[current].querySelector('video').pause();
-      current = (i + demos.length) % demos.length;
-      for (var k = 0; k < demos.length; k++) demos[k].hidden = k !== current;
-      count.textContent = (current + 1) + ' / ' + demos.length;
-    }
-    nav.addEventListener('click', function (e) {
-      var b = e.target.closest('.demo-step');
-      if (b) show(current + Number(b.getAttribute('data-step')));
+  (function () {   // copy keys for commands; shown only where the clipboard is available
+    if (!navigator.clipboard) return;
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function () {
+        var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+        navigator.clipboard.writeText(text).then(function () {
+          b.textContent = 'Copied'; b.classList.add('done');
+          setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('done'); }, 1600);
+        }, function () { b.textContent = 'Select & copy'; });
+      });
     });
-    nav.hidden = false;
-    show(0);
+  })();
+  (function () {   // demo videos, one at a time
+    var demos = document.querySelectorAll('.demo'), keys = document.querySelector('.demo-keys');
+    var count = keys.querySelector('.demo-count'), label = document.getElementById('demo-label'), cur = 0;
+    function show(i) {
+      demos[cur].querySelector('video').pause();
+      cur = (i + demos.length) % demos.length;
+      demos.forEach(function (d, k) { d.hidden = k !== cur; });
+      count.textContent = (cur + 1) + '/' + demos.length;
+      label.textContent = demos[cur].getAttribute('data-label');
+    }
+    keys.addEventListener('click', function (e) { var b = e.target.closest('[data-step]'); if (b) show(cur + Number(b.getAttribute('data-step'))); });
+    keys.hidden = false; show(0);
   })();
 </script>
 </body>
