@@ -19,9 +19,8 @@ Include what you can of:
 - what an attacker can do, and what they need first (a crafted file, a network position)
 - the steps or the file that reproduce it
 
-You will get a reply within a week. SKIFT is maintained by one person, so a fix can take longer
-than that; you will hear how it is going, and you will be credited in the release notes unless you
-would rather not be.
+SKIFT is maintained by one person, so expect a reply within 30 days, often sooner. You will hear
+how a fix is going, and you will be credited in the release notes unless you would rather not be.
 
 ## Scope
 
