@@ -53,6 +53,12 @@ if(SKIFT_BUILD_CLAP)
 endif()
 
 # 3. Create the Plugin Target
+# App icon of the Standalone. Windows icons fill their canvas, macOS icons keep the grid margin; sources are the .svg beside each .png
+if(WIN32)
+    set(SKIFT_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/Resources/skift-icon-win.png")
+else()
+    set(SKIFT_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/Resources/skift-icon.png")
+endif()
 juce_add_plugin(SKIFT
     COMPANY_NAME "Hellquist Music"
     IS_SYNTH TRUE
@@ -65,6 +71,7 @@ juce_add_plugin(SKIFT
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_VST3_CATEGORY "Instrument"
     PLUGIN_AU_MAIN_TYPE "aumu"
+    ICON_BIG "${SKIFT_APP_ICON}"
 )
 
 # 4. Add Source Files EXPLICITLY (The Fix)

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<!-- App icon source: the SKIFT mark (site/img/skift-mark.svg) on a dark macOS-grid tile. Rendered to skift-icon.png for CMake ICON_BIG. -->
+<defs>
+<linearGradient id="bg" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#232733"/><stop offset="1" stop-color="#0a0b10"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient>
+<linearGradient id="lo" gradientUnits="userSpaceOnUse" x1="48" y1="20.8" x2="10" y2="35.2"><stop offset="0" stop-color="#4fdcff"/><stop offset=".52" stop-color="#3aa2ff"/><stop offset="1" stop-color="#2585e6"/></linearGradient>
+<linearGradient id="up" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="16.4"><stop offset="0" stop-color="#f1f4fb"/><stop offset=".55" stop-color="#cfd6e6"/><stop offset="1" stop-color="#9aa4bc"/></linearGradient>
+<clipPath id="cu"><path d="M8 2L38 2L30 16.4L0 16.4Z"/></clipPath><clipPath id="cl"><path d="M18 20.8L48 20.8L40 35.2L10 35.2Z"/></clipPath>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+<g transform="translate(236 282) scale(11.5)">
+<path d="M8 2L38 2L30 16.4L0 16.4Z" fill="#000" fill-opacity=".55" transform="translate(0 2.667)"/><path d="M18 20.8L48 20.8L40 35.2L10 35.2Z" fill="#000" fill-opacity=".55" transform="translate(0 2.667)"/>
+<path d="M18 20.8L48 20.8L40 35.2L10 35.2Z" fill="url(#lo)"/><path d="M8 2L38 2L30 16.4L0 16.4Z" fill="url(#up)"/>
+<g clip-path="url(#cu)"><path d="M8 2L38 2L30 16.4L0 16.4Z" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="2.182" transform="translate(0 1.212)"/></g>
+<g clip-path="url(#cl)"><path d="M18 20.8L48 20.8L40 35.2L10 35.2Z" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.182" transform="translate(0 1.212)"/></g>
+</g>
+</svg>
