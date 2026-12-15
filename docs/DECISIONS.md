@@ -62,6 +62,16 @@ silently change or break a user's old projects.
 - **User files live in a plain `SKIFT` folder** (`~/Library/Application Support/SKIFT`,
   `%APPDATA%\SKIFT`). Older folders are moved there on first use. Earlier folder names appear only
   in `Source/Data/AppPaths.h`, which exists to read them.
+- **pluginval's "Plugin state restoration" failures on boolean parameters are left as they are.** At
+  strictness 10, pluginval sets a random raw value on every parameter, saves the state, sets new
+  random values, restores the state and compares the raw values. `juce::AudioParameterBool` keeps the
+  raw float it is given (0.538 stays 0.538), while Choice and Int parameters snap theirs. On restore,
+  JUCE skips a parameter whose snapped value already matches the saved one, so a boolean left at 0.538
+  keeps 0.538 when the saved value is 1. The on/off state is always restored, so nothing changes in
+  what SKIFT plays or saves. Snapping would mean replacing `juce::AudioParameterBool` at all 68 places
+  a boolean parameter is created, for a difference no one can hear. If that is ever done, the new
+  class must keep `isBoolean()`, `isDiscrete()` and `getNumSteps()`, since the AU and LV2 wrappers use
+  `isBoolean()` to show the parameter as a toggle. pluginval is not run in CI (issue #21).
 
 ## The audio thread
 
